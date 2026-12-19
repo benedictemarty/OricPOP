@@ -1,0 +1,11 @@
+# Backlog
+
+| US | Description | Priorité | Étape du plan | État |
+|---|---|---|---|---|
+| US-001 | Audit NMOS du code d'origine traduit | P1 | E1 | à faire |
+| US-002 | Bibliothèque de dessin hires par tables | P1 | E2 | à faire |
+| US-003 | Convertisseur d'images au format C, un fichier par salle | P1 | E3 | à faire |
+| US-004 | Rendu d'une salle fixe | P1 | E4 | à faire |
+| US-005 | Chargement des images d'une salle par la LOCI | P1 | E5 | à faire |
+| US-006 | Boucle du jeu d'origine en NMOS, HAL Oric minimale | P1 | E6 | à faire |
+| US-007 | Clavier et marche du prince | P1 | E7 | à faire |
