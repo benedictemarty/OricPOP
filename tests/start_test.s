@@ -14,6 +14,7 @@ PEEL_FIN = $E000
         .include "../src/decor.s"
         .include "../src/peel.s"
         .include "../src/drawall.s"
+        .include "../src/frame.s"
         .endif
 
 
@@ -68,6 +69,8 @@ debut:  sei
         lda #1
         sta POP_soundon
         jsr POP_initCDbuf
+        lda #3                    ; initmaxstr : 3 points de vie
+        sta POP_origstrength
         jsr POP_startkid
         lda POP_KidScrn           ; FirstFrame : cutscrn <- KidScrn, puis PrepCut
         sta POP_cutscrn
@@ -91,6 +94,19 @@ deco:
         jsr POP_addchars
         jsr POP_fast
         jsr oric_drawall           ; liste mid seule : bg et fg sont vides
+        .if FRAMES
+        lda #FRAMES
+        sta nframes
+of_boucle:
+        jsr oric_frame
+        dec nframes
+        bne of_boucle
+        .endif
         .endif
 fin:    jmp fin
+nframes: .byte 0
+        .if FRAMES
+redo:   jsr oric_redessin
+fin2:   jmp fin2
+        .endif
 

@@ -30,7 +30,7 @@ def lancer(niveau, capture=None):
     (d / "brut.bin").write_bytes(brut)
     binf, lab = ph.assembler(RACINE / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}",
-                              "DRAW=1", "RUN=1", f"ROOMIMG={ro.ROOM_IMG}",
+                              "DRAW=1", "RUN=1", "FRAMES=0", f"ROOMIMG={ro.ROOM_IMG}",
                               f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"], include=d)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
     (d / "zero.bin").write_bytes(bytes(0x9C00))

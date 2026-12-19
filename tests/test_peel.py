@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import phosphoric as ph  # noqa: E402
+import relocate_oric as ro  # noqa: E402
 
 _absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (Path.home() / "Projets/Neo6502POP/tools").exists())
 pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou Neo6502POP absent")
@@ -30,7 +31,7 @@ _a = BASE
 for _n, _t in LISTES.items():
     ADR[_n] = _a
     _a += 64
-PEELBASE = 0xDB80
+PEELBASE = ro.PEEL_BASE
 SH = [0, 1, 2, 3, 3, 4, 5]
 
 
@@ -45,7 +46,7 @@ def cle():
 def session():
     d = Path(tempfile.mkdtemp(prefix="peel-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${a:04x}\n" for n, a in ADR.items()))
-    binf, lab = ph.assembler(ROOT / "tests/peel_test.s", [f"PEELBASE={PEELBASE}"], include=d)
+    binf, lab = ph.assembler(ROOT / "tests/peel_test.s", [f"PEELBASE={PEELBASE}", f"HARNAIS={ro.HARNAIS}"], include=d)
     e = ph.Emu(cle())
     e.overlay()
     e.cmd(f"load-mem {binf} C000")

@@ -14,7 +14,24 @@ oda_ei: .byte 0
 oda_eo: .byte 0
 oda_mini: .byte 1, 0, 0, 0, 0       ; liste d'une entrée pour `salle`
 
+; La page zéro $C0-$FF sert aux routines de dessin ET aux variables du code d'origine (VisScrn en $CB, ...) :
+; l'entrée publique la sauvegarde et la rétablit (64 octets, environ 700 cycles).
 oric_drawall:
+        ldx #$3F
+-       lda $C0,x
+        sta oda_zp,x
+        dex
+        bpl -
+        jsr oda_core
+        ldx #$3F
+-       lda oda_zp,x
+        sta $C0,x
+        dex
+        bpl -
+        rts
+oda_zp: .fill 64
+
+oda_core:
         lda #<ROOM_IMG
         sta D_IMG
         lda #>ROOM_IMG

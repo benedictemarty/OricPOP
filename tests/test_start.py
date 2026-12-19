@@ -29,7 +29,12 @@ NOMS = ["level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace",
         "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "startkid", "KidScrn",
         "cutscrn", "VisScrn", "PrepCut", "ZEROLSTS", "SURE", "SCRNUM", "genCLS", "bgX", "bgY", "bgIMG",
         "bgOP", "fgX", "fgY", "fgIMG", "fgOP", "addchars", "fast", "midX", "midOFF", "midY", "midIMG", "midOP",
-        "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW"]
+        "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW",
+        "ChgKidStr", "ChgOppStr", "SongCue", "misctimers", "animmobs", "animtrans", "bonesrise", "checkalert",
+        "LoadKidwOp", "rereadblocks", "unholy", "ctrlplayer", "invert", "CharLife", "redrawflg", "wtlessflash",
+        "CharScrn", "animchar", "gravity", "addfall", "setupchar", "getedges", "firstguard", "checkbarr", "collisions",
+        "checkgate", "checkfloor", "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "SaveKid",
+        "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength"]
 LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife"]
 
 
@@ -60,13 +65,13 @@ def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, data, dessin=False):
+def executer(modules, niveau, data, dessin=False, images=0, trames=0):
     d = Path(tempfile.mkdtemp(prefix="start-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
     brut = d / "brut.bin"
     brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     binf, lab = ph.assembler(ROOT / "tests/start_test.s",
-                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0",
+                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}",
                               f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"],
                              include=d)
     (d / "zero.bin").write_bytes(bytes(0x9C00))
@@ -101,6 +106,18 @@ def executer(modules, niveau, data, dessin=False):
         e.cmd("continue")
         stop = e.attendre("EVT stopped")
         cycles = int(re.search(r"cycles=(\d+)", stop).group(1))
+        if trames:       # écran après les trames, puis écran redessiné entièrement de l'état final
+            lec = lambda: b"".join(lire(e, a, min(0x1000, 0xA000 + 7680 - a)) for a in range(0xA000, 0xA000 + 7680, 0x1000))
+            apres = lec()
+            bg = {c: lire(e, symbole(modules, "bg" + c), 1 + 46) for c in ("X", "Y", "IMG")}      # torches : bg, par `fast`
+            flammes = [(bg["X"][k], bg["Y"][k]) for k in range(1, bg["X"][0] + 1)
+                       if bg["IMG"][k] & 0x7F in set(range(0x52, 0x57)) | set(range(0x61, 0x65))]
+            etat = {n: lire(e, symbole(modules, n), 1)[0] for n in LECTURES}
+            e.cmd(f"break {lab['fin2']:X}")
+            e.cmd(f"set PC {lab['redo']:X}")
+            e.cmd("continue")
+            e.attendre("EVT stopped")
+            return apres, lec(), etat, cycles, flammes
         sym = {n: symbole(modules, n) for n in LECTURES}
         if dessin:
             ecran = b"".join(lire(e, a, min(0x1000, 0xA000 + 7680 - a)) for a in range(0xA000, 0xA000 + 7680, 0x1000))
@@ -158,3 +175,19 @@ def test_decor_de_la_salle_de_depart_par_les_listes_d_origine(modules, niveau):
     assert len(listes["bg"]) > 10
     assert persos, "le prince doit figurer dans la liste mid"
     assert cycles < 2_000_000
+
+
+@pytest.mark.parametrize("niveau", [1, 4, 9])
+def test_trames_sans_touche(modules, niveau):
+    """60 images du jeu d'origine (prince sans touche) : l'écran obtenu image après image, avec fonds sauvegardés,
+    est celui d'un redessin complet de l'état final ; le prince a bougé (niveau 1 : il tombe)."""
+    data = room.Data()
+    avant, _ = executer(modules, niveau, data)
+    apres, complet, etat, cycles, flammes = executer(modules, niveau, data, dessin=True, trames=60)
+    assert etat["KidStrength"] == 3 and etat["CharLife"] == 0xFF   # vivant, intact
+    # les flammes de torche changent au hasard à chaque image : on ne compare pas leur rectangle (quelques octets au-dessus de la torche)
+    def flamme(k):
+        return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+    diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+    assert not diff, diff[:20]
+    assert (etat["KidY"], etat["KidScrn"], etat["KidX"]) != (avant["KidY"], avant["KidScrn"], avant["KidX"])

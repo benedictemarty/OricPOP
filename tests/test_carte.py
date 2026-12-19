@@ -28,10 +28,10 @@ def modules():
 def taille_hal(tmp):
     """Taille des bibliothèques de l'Oric, assemblées ensemble."""
     src = tmp / "hal_all.s"
-    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "dessin", "decor", "lay", "loci", "hal", "peel", "drawall"))
+    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "dessin", "decor", "lay", "loci", "hal", "peel", "drawall", "frame"))
     # les symboles d'origine (POP_*) et ROOM_IMG viennent du harnais : valeurs factices pour mesurer la taille
     noms = set(re.findall(r"POP_\w+", (RACINE / "src/drawall.s").read_text()))
-    noms |= set(re.findall(r"POP_\w+", (RACINE / "src/peel.s").read_text()))
+    noms |= set(re.findall(r"POP_\w+", (RACINE / "src/peel.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/frame.s").read_text()))
     defs = "".join(f"{n} = $1000\n" for n in sorted(noms)) + f"ROOM_IMG = ${ro.ROOM_IMG:04x}\nPEEL_FIN = $A000\n"
     src.write_text(f'.cpu "6502"\n{defs}* = ${ro.HAL:04x}\n{inc}\n')
     sortie = tmp / "hal_all.bin"
@@ -50,7 +50,7 @@ def blocs(modules, tmp):
           ("textline", ro.DONNEES["textline"], 40),
           ("remplacements rts", ro.DONNEES["stubs"], ro.STUBS_TAILLE),
           ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
-          ("harnais d'essai", ro.HARNAIS, 0x100),
+          ("harnais d'essai", ro.HARNAIS, ro.IMG_BUF - ro.HARNAIS),
           ("tampon d'une image de personnage", ro.IMG_BUF, 384),
           ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]

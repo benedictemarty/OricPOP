@@ -194,12 +194,27 @@ regagnés**. Le fichier `.LST` de la salle n'est plus chargé. Carte du haut (en
 
 | Zone | Contenu |
 |---|---|
-| `$C000-$D8DA` | bibliothèques (hooks, dessin, lay, loci, decor, peel, drawall, hal) : 6362 octets, doivent finir avant `$D900` |
-| `$D900-$D9FF` | harnais d'essai (libre dans le jeu) |
-| `$DA00-$DB7F` | `IMG_BUF` : une image de personnage lue sur la clé (384) |
-| `$DB80-$DFFF` | fonds sauvegardés (1152 octets : deux rectangles de prince de 10 x 41) |
+| `$C000-$DA01` | bibliothèques (hooks, dessin, lay, loci, decor, peel, drawall, frame, hal) : 6657 octets |
+| `$DA02-$DAFF` | harnais d'essai (250 octets au plus ; libre dans le jeu) |
+| `$DB00-$DC7F` | `IMG_BUF` : une image de personnage lue sur la clé (384) |
+| `$DC80-$DFFF` | fonds sauvegardés (896 octets : deux rectangles de prince de 10 x 41) |
 
 La plus grosse salle (4302 octets) tient dans les 4352 octets réservés `$8E50-$9F4F`.
+
+## E6.4d (fait) : la boucle d'images (`src/frame.s`)
+`oric_frame` reprend `NextFrame` d'origine sans gardes, sons ni messages (comme le portage Neo6502) : minuteries, animations,
+`ctrlplayer` (sans touche pour l'instant), `animchar`, gravité, collisions, sols, pointes, `SaveKid`, `cutcheck`, `PrepCut`,
+puis le dessin : si la salle change (`cutplan`) ou si un redessin est demandé (`redrawflg`), `oric_redessin` (ZEROLSTS, SURE,
+`oric_drawall` du décor) ; dans tous les cas `ZEROLSTS`, `addchars`, `fast` et `oric_drawall` des personnages.
+Coût mesuré, prince immobile : environ 60 000 à 80 000 cycles par image (soit 12 à 15 images par seconde à 1 MHz).
+**Piège trouvé :** les routines de dessin écrivent en page zéro `$C0-$FF`, où le code d'origine a des variables (`VisScrn`
+en `$CB`...) : `oric_drawall` sauvegarde et rétablit ces 64 octets.
+`tests/test_start.py::test_trames_sans_touche` (niveaux 1, 4, 9) : 60 images ; l'écran obtenu image après image (fonds
+sauvegardés, essuyages) est identique à un redessin complet de l'état final (hors rectangle des flammes de torche, tirées au
+hasard à chaque image), le prince est vivant et a bougé.
+Limite : le fichier d'images de la salle n'est pas rechargé quand le prince change de salle.
+Tests : les répertoires temporaires sont tous créés sous un répertoire unique supprimé en fin de session
+(`tests/conftest.py`) : 52 000 répertoires avaient rempli `/tmp`.
 
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
