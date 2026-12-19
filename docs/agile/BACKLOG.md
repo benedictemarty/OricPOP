@@ -3,7 +3,7 @@
 | US | Description | Priorité | Étape du plan | État |
 |---|---|---|---|---|
 | US-001 | Audit NMOS du code d'origine traduit | P1 | E1 | fait (4 instructions sur 12 270, toutes IIgs) |
-| US-002 | Bibliothèque de dessin hires par tables | P1 | E2 | à faire |
+| US-002 | Bibliothèque de dessin hires par tables | P1 | E2 | fait (17 200 cycles pour 9x41 octets, exact aux 6 décalages) |
 | US-003 | Convertisseur d'images au format C, un fichier par salle | P1 | E3 | à faire |
 | US-004 | Rendu d'une salle fixe | P1 | E4 | à faire |
 | US-005 | Chargement des images d'une salle par la LOCI | P1 | E5 | à faire |

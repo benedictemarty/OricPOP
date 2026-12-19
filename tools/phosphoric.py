@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Pilotage de Phosphoric en mode --control pour les tests : assemblage 64tass, chargement en RAM,
+points d'arrêt, cycles et lecture mémoire. Les cycles sont ceux de l'émulateur.
+Variables : ORIC_EMU (exécutable Phosphoric), ORIC_ROM (ROM Atmos)."""
+import os, re, subprocess, sys, tempfile
+from pathlib import Path
+
+EMU = os.environ.get("ORIC_EMU", str(Path.home() / "Projets/Phosphoric/phosphoric"))
+ROM = os.environ.get("ORIC_ROM", str(Path.home() / "Projets/Phosphoric/roms/basic11b.rom"))
+TAILLE = 0x8000
+
+
+def assembler(src, defs=()):
+    tmp = Path(tempfile.mkdtemp(prefix="oric-"))
+    binf, lab = tmp / "p.bin", tmp / "p.lab"
+    subprocess.run(["64tass", "-q", "-Wno-portable", "--nostart", *[f"-D{d}" for d in defs], "-o", str(binf), "-l", str(lab), str(src)], check=True)
+    labels = {}
+    for ligne in lab.read_text().splitlines():
+        m = re.match(r"(\w+)\s*=\s*\$([0-9a-fA-F]+)", ligne)
+        if m:
+            labels[m.group(1)] = int(m.group(2), 16)
+    return binf, labels
+
+
+class Emu:
+    def __init__(self, usb):
+        self.p = subprocess.Popen([EMU, "-n", "--control", "-m", "atmos", "-r", ROM, "--loci",
+                                   "--loci-usb", "none", "--loci-usb", str(usb)],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.attendre("EVT stopped")
+
+    def attendre(self, prefixe):
+        while True:
+            l = self.p.stdout.readline()
+            if not l:
+                raise RuntimeError("émulateur arrêté")
+            if l.startswith(prefixe) or l.startswith("ERR"):
+                return l.strip()
+
+    def cmd(self, c, prefixe="OK"):
+        self.p.stdin.write(c + "\n")
+        self.p.stdin.flush()
+        l = self.attendre(prefixe)
+        if l.startswith("ERR"):
+            raise RuntimeError(f"{c} : {l}")
+        return l
+
+    def cycles(self):
+        return int(re.search(r"cycles=(\d+)", self.cmd("regs")).group(1))
+
+    def fin(self):
+        try:
+            self.p.stdin.write("quit\n"); self.p.stdin.flush()
+        except Exception:
+            pass
+        self.p.wait(timeout=10)
