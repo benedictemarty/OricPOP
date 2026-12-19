@@ -16,7 +16,7 @@ RAM = [(0x0600, 0xA000), (0xC000, 0xE000)]
 # équivalences d'origine sans équivalent sur l'Oric à ce stade (E6.4c les traite : images de personnages,
 # tampons de fond, tables Apple de l'écran) ; si cette liste change, le test échoue et force à le dire
 NON_PORTEES = {"chtable1", "chtable2", "chtable3", "chtable4", "chtable5", "chtable6", "chtable7", "bgtable1",
-               "bgtable2", "menudata", "endimspace", "hrtables", "unpack", "hires", "rw18", "peelbuf1",
+               "bgtable2", "menudata", "hrtables", "unpack", "hires", "rw18", "peelbuf1",
                "peelbuf2", "bluecopy", "debugs", "params", "spkr"}
 
 
@@ -39,14 +39,15 @@ def taille_hal(tmp):
 
 def blocs(modules, tmp):
     b = [(nom, adr, len(octets)) for nom, (adr, octets, _) in modules.items()]
-    b += [("imlists", ro.DONNEES["imlists"], 1990),
+    b += [("imlists", ro.DONNEES["imlists"], 0xA00),
           ("salle 0 + blueprnt", ro.DONNEES["blueprnt"] - 0x100, 0x100 + 2304),
           ("redbufs", ro.DONNEES["redbufs"], 310),
           ("mobtables+savedgame", ro.DONNEES["mobtables"], 0xF0 + 6),
           ("textline", ro.DONNEES["textline"], 40),
-          ("remplacements rts", 0x8B00, 0xB0),
-          ("images de la salle", ro.ROOM_IMG, 16 * 256),
-          ("liste de la salle", ro.ROOM_LST, 3 * 256),
+          ("remplacements rts", ro.DONNEES["stubs"], 0xB0),
+          ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
+          ("liste de la salle", ro.ROOM_LST, ro.ROOM_LST_TAILLE),
+          ("harnais d'essai", 0x9E00, 0x200),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]
     return b
 
@@ -69,7 +70,7 @@ def test_les_variables_d_origine_ne_touchent_pas_la_loci():
 
 
 def test_les_modules_s_assemblent_en_nmos(modules):
-    assert len(modules) == 12
+    assert len(modules) == 13
     for nom, (adr, octets, sym) in modules.items():
         assert octets, nom
 
@@ -89,7 +90,8 @@ def test_equivalences_non_portees():
 def test_memoire_libre_documentee(modules, tmp_path):
     """Ce qui reste pour les tampons de fond et les images des personnages : on le mesure, et on exige
     au moins 1 Ko (une pose de prince pèse au plus 369 octets)."""
-    pris = sum(((n + 255) // 256) * 256 for _, _, n in blocs(modules, tmp_path))
+    pris = sum(n for nom, _, n in blocs(modules, tmp_path) if nom != "harnais d'essai")
     total = sum(f - d for d, f in RAM)
     libre = total - pris
+    print("libre :", libre)
     assert libre >= 1024, libre

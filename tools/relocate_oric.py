@@ -22,47 +22,71 @@ POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
 SORTIE = RACINE / "build/oric/asm"
 
 VARS = 0x0400
-# nom du module -> (symbole d'équivalence, adresse). Seuls les modules d'une salle (E6.1) pour l'instant.
-MODULES = {
-    "GRAFIX":   ("grafix",   0x0600),
-    "TABLES":   ("tables",   0x1000),
-    "FRAMEADV": ("frameadv", 0x1500),
-    "GAMEBG":   ("gamebg",   0x2300),
-    "CTRLSUBS": ("ctrlsubs", 0x2A00),
-    "SUBS":     ("subs",     0x4800),
-    # E6.4b : le reste du jeu pour une salle jouable (pas TOPCTRL, AUTO, SPECIALK, SOUND, MASTER : voir STUBS)
-    "FRAMEDEF": ("seqtable", 0x5200),   # Fdef, altset1, altset2, swordtab : 2042 octets ; FRAMEDEF.asm l'appelle `bof`
-    "SEQTABLE": ("seqtab",   0x5A00),
-    "CTRL":     ("ctrl",     0x6400),
-    "COLL":     ("coll",     0x6F00),
-    "MOVER":    ("mover",    0x7600),
-    "MISC":     ("misc",     0x8100),
-}
-# zones de données (sans code) : équivalence -> adresse
-DONNEES = {
-    "imlists": 0x3400,
-    "blueprnt": 0x3F00,     # 256 octets à zéro avant le niveau : le code d'origine lit la « salle 0 »
-    "redbufs": 0x8700,      # 310 octets : tampons de réécriture par bloc (2 pages)
-    "mobtables": 0x8900,    # 225 octets ; savedgame à +$F0 : une page
-    "savedgame": 0x89F0,
-    "textline": 0x8A00,     # ligne de texte (40 octets) ; l'emplacement d'origine ($DFD8) est hors de la RAM
-}
-# modules de l'original remplacés par des « rts » (les points d'entrée sont des tables de sauts de 3 octets) :
-# équivalence -> adresse du bloc de remplacement, une page commune $8B00-$8BFF
-STUBS = {"topctrl": 0x8B00, "auto": 0x8B20, "specialk": 0x8B40, "sound": 0x8B80, "msys": 0x8B90, "master": 0x8BA0}
-DONNEES.update(STUBS)
+VARS_FIN = 0x0600
+HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
+
+# Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
+# sur une page). Ordre : (module, équivalence). Les tailles viennent des .bin de Neo6502POP ; FRAMEDEF occupe 2042
+# octets (`.virtual`) bien que 2001 soient assemblés.
+ORDRE = [("GRAFIX", "grafix"), ("TABLES", "tables"), ("FRAMEADV", "frameadv"), ("GAMEBG", "gamebg"),
+         ("CTRLSUBS", "ctrlsubs"), ("SUBS", "subs"), ("FRAMEDEF", "seqtable"), ("SEQTABLE", "seqtab"),
+         ("CTRL", "ctrl"), ("COLL", "coll"), ("MOVER", "mover"), ("MISC", "misc"), ("TOPCTRL", "topctrl")]
+ALIGNES = set()
+# le code d'origine suppose ces zones alignées sur une page (blueprnt = $B700, imlists = $AC00, etc.)
+PAGES = {"imlists", "salle0", "redbufs", "mobtables"}
+TAILLES_FIXES = {"FRAMEDEF": 2042}
+# zones de données qui suivent, en octets : (équivalence, taille)
+ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 310), ("mobtables", 0xF0),
+         ("savedgame", 6), ("textline", 40), ("stubs", 0xB0)]
+# modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
+STUB_DECALAGES = {"auto": 0x00, "specialk": 0x20, "sound": 0x60, "msys": 0x70, "master": 0x80}
+ROOM_IMG_TAILLE = 4096     # la plus grosse salle fait 4083 octets
+ROOM_LST_TAILLE = 768      # 4 x 182 + 1 octets au plus
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
 ALIAS = {"bof": "seqtable"}
-# bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets (27 pages), tables alignées sur une page
-HAL = 0xC000
-ROOM_IMG = 0x8C00      # images de la salle courante (16 pages : la plus grosse fait 4083 octets)
-ROOM_LST = 0x9C00      # liste de dessin de la salle (3 pages : 4 x 182 + 1 octets au plus)
-VARS_FIN = 0x0600
-VIRTUELS = {"$200": VARS, "$3c0": VARS + 0x1C0, "$3f0": VARS + 0x1F0}
+
+
+def _taille(nom):
+    return TAILLES_FIXES.get(nom) or (POP_NEO / "build/asm" / f"{nom}.bin").stat().st_size
+
+
+def _plan():
+    """Adresses de tout : modules, puis données, puis tampons de la salle, à la suite de $0600."""
+    cur, adr, pris = VARS_FIN, {}, {}
+    for nom, sym in ORDRE:
+        if nom in ALIGNES:
+            cur = (cur + 255) & ~255
+        adr[sym] = cur
+        pris[nom] = (cur, _taille(nom))
+        cur = (cur + _taille(nom) + (255 if nom in ALIGNES else 15)) & (~255 if nom in ALIGNES else ~15)
+    for sym, n in ZONES:
+        if sym in PAGES:
+            cur = (cur + 255) & ~255
+        adr[sym] = cur
+        pris[sym] = (cur, n)
+        cur += n
+        if sym not in ("salle0", "mobtables"):      # salle0 précède blueprnt, savedgame suit mobtables à +$F0
+            cur = (cur + 15) & ~15
+    for nom, d in STUB_DECALAGES.items():
+        adr[nom] = adr["stubs"] + d
+    adr["room_img"], adr["room_lst"] = cur, 0xDB00     # la liste de la salle suit les bibliothèques (HAL)
+    cur += ROOM_IMG_TAILLE
+    return adr, cur
+
+
+_ADR, FIN_BAS = _plan()
+MODULES = {nom: (sym, _ADR[sym]) for nom, sym in ORDRE}
+DONNEES = {sym: _ADR[sym] for sym, _ in ZONES if sym != "salle0"}
+DONNEES.update({n: _ADR[n] for n in STUB_DECALAGES})
+STUBS = {n: _ADR[n] for n in STUB_DECALAGES}
+ROOM_IMG, ROOM_LST = _ADR["room_img"], _ADR["room_lst"]
+# toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
+VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
 
 
 def carte():
     adr = {sym: a for sym, a in MODULES.values()}
+    adr["endimspace"] = DONNEES["imlists"] + 0xA00
     adr.update(DONNEES)
     adr.update({alias: adr[cible] for alias, cible in ALIAS.items()})
     return adr

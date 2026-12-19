@@ -2,7 +2,7 @@
         .cpu "6502"
         .include "symboles.inc"
 
-        * = $5800
+        * = $9E00
 debut:  sei
         cld
         ldx #$FF
