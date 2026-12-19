@@ -7,5 +7,5 @@
 | US-003 | Convertisseur d'images au format C, un fichier par salle | P1 | E3 | fait (336 salles, 1,9 Ko en moyenne, 4 Ko au plus) |
 | US-004 | Rendu d'une salle fixe | P1 | E4 | fait (6 salles identiques à la référence) |
 | US-005 | Chargement des images d'une salle par la LOCI | P1 | E5 | fait (4 salles chargées et rendues, 41 000 à 49 000 cycles) |
-| US-006 | Boucle du jeu d'origine en NMOS, HAL Oric minimale | P1 | E6 | à faire |
+| US-006 | Boucle du jeu d'origine en NMOS, HAL Oric minimale | P1 | E6 | en cours : E6.1 fait (SURE d'origine, 336 salles identiques) |
 | US-007 | Clavier et marche du prince | P1 | E7 | à faire |
