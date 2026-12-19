@@ -216,6 +216,23 @@ Limite : le fichier d'images de la salle n'est pas rechargé quand le prince cha
 Tests : les répertoires temporaires sont tous créés sous un répertoire unique supprimé en fin de session
 (`tests/conftest.py`) : 52 000 répertoires avaient rempli `/tmp`.
 
+## E7-1 (fait) : clavier et commandes du prince
+- `src/clavier.s` : balayage direct de la matrice (VIA 6522 + PSG, sans la ROM ni les interruptions). Le registre 7 du PSG doit
+  avoir son bit 6 à 1 (port A en entrée), sinon rien n'est vu. `kb_mat` : un octet par colonne PSG, bit n = ligne VIA n.
+- `src/entree.s` : flèches gauche (colonne 5), droite (7), haut (3), bas (6) et ESPACE (colonne 0), toutes en ligne 4, d'après la
+  table des touches de la ROM Atmos (`$FF78`, octet [colonne][ligne]) ; `kbdX`, `kbdY`, `BTN0` comme `read_input` de Neo6502POP.
+- **Découverte :** le module SPECIALK d'origine n'était remplacé que par des `rts`, or il contient `CLRJSTK` (tri des appuis
+  « frais ») et `FACEJSTK` (sens avant/arrière selon la direction du prince), indispensables à `ctrlplayer` : sans eux, la flèche
+  droite était ignorée et la gauche faisait courir le prince à droite. `tools/input_oric.py` en extrait telles quelles sept routines
+  (`src/input_orig.s`, généré) ; `src/hooks.s` en fait une table de sauts à `$C000`, et `stubs()` y renvoie les entrées de SPECIALK.
+- Contrôle : `tests/test_start.py` compare, pose par pose et abscisse par abscisse, la course à droite et le demi-tour à gauche
+  avec les relevés du portage Neo6502 (même code d'origine) ; 64 trames en courant, en se retournant ou en sautant : écran
+  incrémental = redessin complet.
+- Mémoire : bibliothèques 7106 octets (`$C000-$DBC1`), `IMG_BUF` `$DC00`, fonds sauvegardés `$DD80-$DFFF` (640 octets :
+  un prince ; avec un garde il faudra décharger des modules).
+- Pas fait : cadence, synchronisation avec le balayage (le prince disparaît un instant à chaque image : l'écran clignote),
+  rechargement des images à un changement de salle, sons, temps, gardes.
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

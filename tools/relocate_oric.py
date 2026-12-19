@@ -23,9 +23,9 @@ SORTIE = RACINE / "build/oric/asm"
 
 VARS = 0x0400
 VARS_FIN = 0x0600
-HARNAIS = 0xDA02       # essais seulement : juste après les bibliothèques (même binaire), avant IMG_BUF (250 octets au plus)
-IMG_BUF = 0xDB00       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
-PEEL_BASE = 0xDC80     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (896 octets : 2 rectangles de prince)
+HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
+IMG_BUF = 0xDC00       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+PEEL_BASE = 0xDD80     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (640 octets : 1 rectangle de prince)
 PEEL_FIN = 0xE000
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
@@ -49,6 +49,8 @@ STUB_DECALAGES = {"auto": 0x00, "specialk": 0x30, "sound": 0x60, "msys": 0x70, "
 ROOM_IMG_TAILLE = 4352     # la plus grosse salle fait 4302 octets (avec les 9 flammes de torche)
 ROOM_LST_TAILLE = 0
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
+# entrées de la table de sauts de SPECIALK reprises du code d'origine : position dans la table de hooks.s -> position dans SPECIALK
+ENTREES_SPECIALK = {1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 1}     # facejstk, saveselect, loadselect, savedesel, loaddesel, initinput, clrjstk
 ALIAS = {"bof": "seqtable"}
 
 
@@ -121,7 +123,13 @@ def reecrire(texte, nom):
 def stubs():
     """Remplacement des modules non portés (AUTO, SPECIALK, SOUND, MASTER) : des `rts` ; rend (adresse, octets).
     Toute entrée de leurs tables de sauts (3 octets) tombe sur un `rts`."""
-    return DONNEES["stubs"], bytes([0x60]) * STUBS_TAILLE
+    octets = bytearray([0x60]) * STUBS_TAILLE
+    # SPECIALK : les routines d'entrée (FACEJSTK, SAVESELECT, ..., CLRJSTK) sont reprises du code d'origine (src/input_orig.s)
+    # et atteintes par la table de sauts de src/hooks.s : l'entrée i de la table de SPECIALK saute en HAL + 3 * (i - 3)
+    for entree, i in ENTREES_SPECIALK.items():
+        o = STUB_DECALAGES["specialk"] + 3 * i
+        octets[o:o + 3] = bytes([0x4C, *(HAL + 3 * entree).to_bytes(2, "little")])
+    return DONNEES["stubs"], bytes(octets)
 
 
 def symboles(chemin):

@@ -2,19 +2,30 @@
 ; Les symboles POP_* viennent de symboles.inc ; paramètres par -D : LEVELNO, BGSET, KIDSWORD.
         .cpu "6502"
         .include "symboles.inc"
-        .if DRAW
+        .if DRAW && LIBS            ; partie 1 : bibliothèques, en $C000 (le harnais est assemblé à part, en HARNAIS)
         * = $C000
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
 PEEL_FIN = $E000
         .include "../src/hooks.s"
+        .include "../src/input_orig.s"
         .include "../src/dessin.s"
         .include "../src/lay.s"
         .include "../src/loci.s"
         .include "../src/decor.s"
         .include "../src/peel.s"
         .include "../src/drawall.s"
+        .include "../src/clavier.s"
+        .include "../src/entree.s"
+        .if RUN
+LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
+        .else
+LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
+        .endif
         .include "../src/frame.s"
+        .else
+        .if DRAW
+        .include "libs.inc"         ; adresses des bibliothèques, relevées à l'assemblage de la partie 1
         .endif
 
 
@@ -94,10 +105,22 @@ deco:
         jsr POP_addchars
         jsr POP_fast
         jsr oric_drawall           ; liste mid seule : bg et fg sont vides
+        .if RUN
+rn_jeu: jsr oric_frame              ; jeu : image après image, sans fin
+        jmp rn_jeu
+        .endif
         .if FRAMES
         lda #FRAMES
         sta nframes
 of_boucle:
+        .if KEYBIT
+        lda nframes                ; la touche est maintenue à partir de la trame KEYAFTER (colonne KEYCOL)
+        cmp #FRAMES - KEYAFTER
+        bne of_sans
+        lda #KEYBIT
+        sta kb_mat+KEYCOL
+of_sans:
+        .endif
         jsr oric_frame
         dec nframes
         bne of_boucle
@@ -109,4 +132,4 @@ nframes: .byte 0
 redo:   jsr oric_redessin
 fin2:   jmp fin2
         .endif
-
+        .endif

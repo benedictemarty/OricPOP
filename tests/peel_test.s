@@ -4,11 +4,22 @@
         .include "../src/zp.s"
         .include "symboles.inc"
 
+POP_clrF = $60
+POP_clrB = $61
+POP_clrU = $62
+POP_clrD = $63
+POP_clrbtn = $64
+POP_JSTKX = $65
+POP_JSTKY = $66
+POP_btn = $67
+POP_clrSEL = $68
+POP_clrDESEL = $69
 PEEL_FIN = $E000
 ROOM_IMG = $8E50
 
         * = $C000
         .include "../src/hooks.s"
+        .include "../src/input_orig.s"
         .include "../src/dessin.s"
         .include "../src/lay.s"
         .include "../src/loci.s"
@@ -16,7 +27,7 @@ ROOM_IMG = $8E50
         .include "../src/peel.s"
         .include "../src/drawall.s"
 
-        * = HARNAIS
+        * = $DA02
 debut:  sei
         cld
         ldx #$FF

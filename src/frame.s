@@ -1,11 +1,12 @@
 ; E6.4d : une image du jeu, à l'Oric. Reprend `NextFrame` d'origine (comme le portage Neo6502) sans gardes, sons
 ; ni messages : logique du prince (code d'origine, en NMOS), puis dessin par `oric_drawall`.
-; Définitions attendues : les symboles d'origine POP_*, oric_drawall (drawall.s).
+; Définitions attendues : LIRE_TOUCHES (routine de lecture des touches, entree.s), les symboles d'origine POP_*, oric_drawall (drawall.s).
 ; Limite de cette étape : le fichier d'images de la salle n'est pas rechargé quand le prince change de salle
 ; (le décor est redessiné, mais avec les images de la salle déjà chargée).
 ; Perd tout.
 
 oric_frame:
+        jsr LIRE_TOUCHES              ; touches : POP_kbdX, POP_kbdY, POP_BTN0 (défini par l'inclusion : oric_input ou oric_input_map)
         lda #0
         sta POP_ChgKidStr
         sta POP_ChgOppStr

@@ -24,7 +24,7 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
-IMG_BUF      = $DB00        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF      = $DC00        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
         pha                 ; niveau

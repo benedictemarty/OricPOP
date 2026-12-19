@@ -34,8 +34,9 @@ NOMS = ["level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace",
         "LoadKidwOp", "rereadblocks", "unholy", "ctrlplayer", "invert", "CharLife", "redrawflg", "wtlessflash",
         "CharScrn", "animchar", "gravity", "addfall", "setupchar", "getedges", "firstguard", "checkbarr", "collisions",
         "checkgate", "checkfloor", "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "SaveKid",
-        "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength"]
-LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife"]
+        "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength", "kbdX", "kbdY", "BTN0",
+        "clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL", "CharPosn"]
+LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife", "CharPosn"]
 
 
 @pytest.fixture(scope="module")
@@ -65,15 +66,15 @@ def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, data, dessin=False, images=0, trames=0):
+def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0)):
     d = Path(tempfile.mkdtemp(prefix="start-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
     brut = d / "brut.bin"
     brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
-    binf, lab = ph.assembler(ROOT / "tests/start_test.s",
-                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}",
+    libs, binf, lab = ph.assembler_en_deux(ROOT / "tests/start_test.s",
+                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}", f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}",
                               f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"],
-                             include=d)
+                             d, dessin)
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
@@ -85,7 +86,9 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0):
             e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
         e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
         e.cmd(f"load-mem {brut} {ro.DONNEES['blueprnt']:X}")
-        e.cmd(f"load-mem {binf} {0xC000 if dessin else ro.HARNAIS:X}")
+        if libs:
+            e.cmd(f"load-mem {libs} C000")
+        e.cmd(f"load-mem {binf} {ro.HARNAIS:X}")
         if dessin:     # fichier d'images de la salle de départ, chargé après (le binaire efface $A000-$BFFF)
             info = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40:][:1]
             (d / "images.bin").write_bytes(io.fichier_salle(niveau, info[0], data))
@@ -191,3 +194,31 @@ def test_trames_sans_touche(modules, niveau):
     diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
     assert not diff, diff[:20]
     assert (etat["KidY"], etat["KidScrn"], etat["KidX"]) != (avant["KidY"], avant["KidScrn"], avant["KidX"])
+
+
+# Pose (CharPosn) et abscisse du prince après chaque trame, niveau 1, touche maintenue à partir de la 25e trame : relevés du
+# portage Neo6502 (même code d'origine, tests/test_roomtest.py::play), le 2026-12-20.
+NEO_DROITE = [(1, 77), (2, 77), (3, 77), (4, 77), (5, 85), (6, 88), (7, 91), (8, 96), (9, 97), (10, 99), (11, 103), (12, 108), (13, 110), (14, 113)]
+NEO_GAUCHE = [(45, 71), (46, 70), (47, 68), (48, 69), (1, 70), (2, 70), (3, 70), (4, 70), (5, 62), (50, 68), (51, 68), (52, 68), (15, 68), (121, 68)]
+
+
+@pytest.mark.parametrize("touche,attendu", [((7, 0x10, 24), NEO_DROITE), ((5, 0x10, 24), NEO_GAUCHE)], ids=["droite", "gauche"])
+def test_touches_comme_le_portage_neo6502(modules, touche, attendu):
+    """Flèche droite : le prince court vers la droite ; flèche gauche : il se retourne puis court à gauche, pose par pose
+    comme dans le portage Neo6502 (ce qui suppose FACEJSTK, CLRJSTK, ... du module SPECIALK d'origine)."""
+    data = room.Data()
+    for k in (1, 6, len(attendu)):
+        _, _, e, _, _ = executer(modules, 1, data, dessin=True, trames=24 + k, touche=touche)
+        assert (e["CharPosn"], e["KidX"]) == attendu[k - 1], (k, e)
+
+
+@pytest.mark.parametrize("touche", [(7, 0x10, 24), (5, 0x10, 24), (3, 0x10, 24)], ids=["droite", "gauche", "haut"])
+def test_trames_en_marchant_ecran_incremental_egal_redessin(modules, touche):
+    """Le prince court, se retourne ou saute pendant 40 trames : aucune traînée (écran image par image = redessin complet)."""
+    data = room.Data()
+    apres, complet, etat, _, flammes = executer(modules, 1, data, dessin=True, trames=64, touche=touche)
+
+    def flamme(k):
+        return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+    diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+    assert not diff, (len(diff), diff[:20], etat)

@@ -59,3 +59,19 @@ class Emu:
         except Exception:
             pass
         self.p.wait(timeout=10)
+
+
+NOMS_BIBLIOTHEQUES = ("oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat")
+
+
+def assembler_en_deux(src, defs, include, dessin):
+    """Harnais en deux binaires : les bibliothèques (partie 1, en $C000) et le harnais (partie 2, ailleurs), pour que les
+    deux ne forment pas un seul bloc contigu. Retourne (binaire des bibliothèques ou None, binaire du harnais, étiquettes)."""
+    include = Path(include)
+    if not dessin:
+        b, lab = assembler(src, [*defs, "LIBS=0"], include=include)
+        return None, b, lab
+    b1, lab1 = assembler(src, [*defs, "LIBS=1"], include=include)
+    (include / "libs.inc").write_text("".join(f"{n} = ${lab1[n]:04x}\n" for n in NOMS_BIBLIOTHEQUES))
+    b2, lab2 = assembler(src, [*defs, "LIBS=0"], include=include)
+    return b1, b2, lab2
