@@ -21,8 +21,12 @@ oric_drawall:
         sta D_IMG+1
         jsr s_dat                   ; D_DAT : début des pixels, valable pour toutes les entrées
         lda POP_genCLS
-        beq oda_bg
-        jsr oda_cls
+        beq oda_rest
+        jsr oda_cls                 ; écran effacé : les fonds sauvegardés sont périmés
+        jsr peel_init
+        jmp oda_wp
+oda_rest: jsr peel_restore         ; sinon on remet les fonds que les personnages recouvraient
+oda_wp: jsr oda_wipes
 oda_bg: ldx #1
 oda_b:  cpx POP_bgX
         beq oda_b1
@@ -80,13 +84,13 @@ oda_un: lda oda_ei
         jmp s_ent2
 oda_non: rts
 
-; Efface les 192 lignes de l'écran (blanc : $40).
+; Efface l'écran hires : 200 lignes de 40 octets (8000 octets = 31 pages et 64 octets), en blanc ($40).
 oda_cls:
         lda #<ECRAN
         sta D_DST
         lda #>ECRAN
         sta D_DST+1
-        ldx #30                     ; 30 pages = 7680 octets = 192 lignes
+        ldx #31
         lda #$40
         ldy #0
 oda_c:  sta (D_DST),y
@@ -95,6 +99,10 @@ oda_c:  sta (D_DST),y
         inc D_DST+1
         dex
         bne oda_c
+oda_c2: sta (D_DST),y               ; les 64 derniers octets (lignes 198 et 199)
+        iny
+        cpy #64
+        bne oda_c2
         rts
 
 ; ---------------------------------------------------------------------------------------------------------
@@ -226,7 +234,12 @@ om_param:
         sta LY_CU
         lda oda_cd
         sta LY_CD
-        jmp lay
+        lda oda_ty                  ; type 2 : lay + layrsave (fond sauvegardé avant le dessin)
+        and #$7F
+        cmp #2
+        bne +
+        jsr peel_save
++       jmp lay
 
 ; Cherche l'image A (bit 7 = table) dans l'en-tête du fichier de la salle : carry = 0 et D_HDR sur son en-tête.
 oda_cherche:

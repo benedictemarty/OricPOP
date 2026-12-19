@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """make run_oric : lance l'Oric (Phosphoric, avec fenêtre) sur le décor d'une salle dessiné par le code d'origine.
 
@@ -29,7 +30,8 @@ def lancer(niveau, capture=None):
     (d / "brut.bin").write_bytes(brut)
     binf, lab = ph.assembler(RACINE / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}",
-                              "DRAW=1", "RUN=1", f"ROOMIMG={ro.ROOM_IMG}"], include=d)
+                              "DRAW=1", "RUN=1", f"ROOMIMG={ro.ROOM_IMG}",
+                              f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"], include=d)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
@@ -42,7 +44,7 @@ def lancer(niveau, capture=None):
         e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
     e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
     e.cmd(f"load-mem {d / 'brut.bin'} {ro.DONNEES['blueprnt']:X}")
-    e.cmd(f"load-mem {binf} 9F00")
+    e.cmd(f"load-mem {binf} C000")
     e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
     e.cmd(f"set PC {lab['debut']:X}")
     e.p.stdin.write("continue\n")

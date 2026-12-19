@@ -16,9 +16,9 @@ def assembler(src, defs=(), include=None):
     subprocess.run(["64tass", "-q", "-Wno-portable", "--nostart", *([f"-I{include}"] if include else []), *[f"-D{d}" for d in defs], "-o", str(binf), "-l", str(lab), str(src)], check=True)
     labels = {}
     for ligne in lab.read_text().splitlines():
-        m = re.match(r"(\w+)\s*=\s*\$([0-9a-fA-F]+)", ligne)
+        m = re.match(r"(\w+)\s*=\s*(?:\$([0-9a-fA-F]+)|(\d+))\s*$", ligne)    # 64tass écrit l'hexadécimal ou le décimal
         if m:
-            labels[m.group(1)] = int(m.group(2), 16)
+            labels[m.group(1)] = int(m.group(2), 16) if m.group(2) else int(m.group(3))
     return binf, labels
 
 

@@ -2,13 +2,27 @@
 ; Les symboles POP_* viennent de symboles.inc ; paramètres par -D : LEVELNO, BGSET, KIDSWORD.
         .cpu "6502"
         .include "symboles.inc"
+        .if DRAW
+        * = $C000
+        .include "../src/zp.s"
+ROOM_IMG = ROOMIMG
+PEEL_FIN = $E000
+        .include "../src/hooks.s"
+        .include "../src/dessin.s"
+        .include "../src/lay.s"
+        .include "../src/loci.s"
+        .include "../src/decor.s"
+        .include "../src/peel.s"
+        .include "../src/drawall.s"
+        .endif
+
 
 zero    .macro
         lda #0
         sta \1
         .endm
 
-        * = $9F00
+        * = HARNAIS
 debut:  sei
         cld
         .if RUN
@@ -60,6 +74,11 @@ debut:  sei
         #zero POP_VisScrn
         jsr POP_PrepCut
         .if DRAW
+        lda #<PEELBASE             ; tampon des fonds sauvegardés : juste après le fichier d'images de la salle
+        sta peel_base
+        lda #>PEELBASE
+        sta peel_base+1
+        jsr peel_init
         jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM
@@ -75,14 +94,3 @@ deco:
         .endif
 fin:    jmp fin
 
-        .if DRAW
-        * = $C000
-        .include "../src/zp.s"
-ROOM_IMG = ROOMIMG
-        .include "../src/hooks.s"
-        .include "../src/dessin.s"
-        .include "../src/lay.s"
-        .include "../src/loci.s"
-        .include "../src/decor.s"
-        .include "../src/drawall.s"
-        .endif

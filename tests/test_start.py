@@ -29,7 +29,7 @@ NOMS = ["level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace",
         "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "startkid", "KidScrn",
         "cutscrn", "VisScrn", "PrepCut", "ZEROLSTS", "SURE", "SCRNUM", "genCLS", "bgX", "bgY", "bgIMG",
         "bgOP", "fgX", "fgY", "fgIMG", "fgOP", "addchars", "fast", "midX", "midOFF", "midY", "midIMG", "midOP",
-        "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR"]
+        "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW"]
 LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife"]
 
 
@@ -42,6 +42,10 @@ def symbole(modules, nom):
     vus = {m[2][nom] for m in modules.values() if nom in m[2]}
     assert len(vus) == 1, (nom, vus)
     return vus.pop()
+
+
+def brut_salle(niveau):
+    return (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40]
 
 
 def cle_personnages():
@@ -63,7 +67,7 @@ def executer(modules, niveau, data, dessin=False):
     brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     binf, lab = ph.assembler(ROOT / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0",
-                              f"ROOMIMG={ro.ROOM_IMG}"],
+                              f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"],
                              include=d)
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
@@ -76,7 +80,7 @@ def executer(modules, niveau, data, dessin=False):
             e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
         e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
         e.cmd(f"load-mem {brut} {ro.DONNEES['blueprnt']:X}")
-        e.cmd(f"load-mem {binf} 9F00")
+        e.cmd(f"load-mem {binf} {0xC000 if dessin else ro.HARNAIS:X}")
         if dessin:     # fichier d'images de la salle de départ, chargé après (le binaire efface $A000-$BFFF)
             info = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40:][:1]
             (d / "images.bin").write_bytes(io.fichier_salle(niveau, info[0], data))

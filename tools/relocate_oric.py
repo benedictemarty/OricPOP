@@ -23,6 +23,10 @@ SORTIE = RACINE / "build/oric/asm"
 
 VARS = 0x0400
 VARS_FIN = 0x0600
+HARNAIS = 0xD900       # essais seulement : après les bibliothèques (qui doivent finir avant), avant IMG_BUF
+IMG_BUF = 0xDA00       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+PEEL_BASE = 0xDB80     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (1152 octets : 2 rectangles de prince)
+PEEL_FIN = 0xE000
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -42,8 +46,8 @@ ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 31
 # modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
 # (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
 STUB_DECALAGES = {"auto": 0x00, "specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
-ROOM_IMG_TAILLE = 4096     # la plus grosse salle fait 4083 octets
-ROOM_LST_TAILLE = 768      # 4 x 182 + 1 octets au plus
+ROOM_IMG_TAILLE = 4352     # la plus grosse salle fait 4302 octets (avec les 9 flammes de torche)
+ROOM_LST_TAILLE = 0
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
 ALIAS = {"bof": "seqtable"}
 

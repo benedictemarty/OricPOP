@@ -35,15 +35,13 @@ lay:
         lda #>lay_zeros
         sta fa_o+2
 lay_ns:
-        lda LY_SH           ; pages des tables de décalage : tables + 2*S (haute), + 1 (basse)
-        asl
+        lda LY_SH           ; page des tables du décalage S : tables + S (partie haute en +$00, basse en +$80)
         clc
         adc #>tables
         sta lay_hi+2
         sta lay_hia+2
         sta fa_h+2
         sta fc_h+2
-        adc #1
         sta lay_lo+2
         sta lay_lo2+2
         sta lay_loa+2
@@ -52,7 +50,7 @@ lay_ns:
         ldx #$3F            ; zone couverte au premier et au dernier octet : décalage d'un octet plein
 lay_hia: lda $FF00,x        ; (page patchée)
         sta LY_AF
-lay_loa: lda $FF00,x
+lay_loa: lda $FF80,x
         sta LY_AL
         lda LY_X            ; bord gauche, signé : XCO, ou XCO - largeur si retournée
         bit LY_OP
@@ -177,7 +175,7 @@ lay_ok: lda #$40            ; retenue : partie basse de l'octet précédent
         dey
         lda (LY_SRC),y
         tax
-lay_lo: lda $FF00,x         ; (page patchée)
+lay_lo: lda $FF80,x         ; (page patchée)
         sta LY_RET
 lay_deb: lda LY_K0
         sta LY_K
@@ -228,7 +226,7 @@ lay_un: ldy LY_K
 lay_hi: lda $FF00,x         ; (page patchée) partie haute
         ora LY_RET
         sta LY_V
-lay_lo2: lda $FF00,x        ; (page patchée) partie basse
+lay_lo2: lda $FF80,x        ; (page patchée) partie basse
         sta LY_RET
         jmp un_aire
 un_dern: lda LY_RET
@@ -270,7 +268,7 @@ fa_h:   lda $FF00,y
         ora LY_RET
 fa_o:   ora $FFFF,x         ; OU, ou ET (opcode patché) ; STA : OU avec des zéros
 fa_d:   sta $FFFF,x
-fa_l:   lda $FF00,y
+fa_l:   lda $FF80,y
         sta LY_RET
         inx
         cpx LY_KB
@@ -289,7 +287,7 @@ fast_c: lda LY_SRC
         sta fc_d2+2
 fc_s:   lda $FFFF,x
         tay
-fc_l:   lda $FF00,y
+fc_l:   lda $FF80,y
         sta LY_T
 fc_h:   lda $FF00,y
         ora LY_RET
@@ -345,9 +343,9 @@ lay_buf: .fill 64
 lay_zeros: .fill 64
 
 ; octet de 6 pixels (bit 6 à 1) : image miroir, puis octet « à garder » du mode masque (tout sauf le halo d'un pixel)
-revtab: .for b = 0, b < 256, b += 1
+revtab: .for b = 0, b < 128, b += 1
         .byte $40 | ((b & 1) << 5) | ((b & 2) << 3) | ((b & 4) << 1) | ((b & 8) >> 1) | ((b & 16) >> 3) | ((b & 32) >> 5)
         .next
-keeptab: .for b = 0, b < 256, b += 1
+keeptab: .for b = 0, b < 128, b += 1
         .byte $40 | (($3F ^ ((b & $3F) | ((b << 1) & $3F) | ((b & $3F) >> 1))) & $3F)
         .next

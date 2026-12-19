@@ -177,7 +177,29 @@ pour l'instant**). Une image de type « décor » vient du fichier de la salle, 
   personnages de la liste mid lue en mémoire, puis la liste fg : l'écran de l'Oric est identique, sur 6 niveaux.
   Le prince est visible : `docs/run-oric-niveau1.png` (il tombe, départ spécial du niveau 1) et
   `docs/run-oric-niveau4.png` (devant la porte).
-- Pas encore : le fond sauvegardé sous le personnage (peel), les essuyages, la boucle d'images, le clavier.
+- Pas encore : la boucle d'images, le clavier (voir E6.4c-3 pour le fond sauvegardé et les essuyages).
+
+## E6.4c-3 (fait) : fond sauvegardé sous les personnages, essuyages, et 1,8 Ko de mémoire regagnés
+`src/peel.s` : un personnage de type 2 (`lay` + `layrsave` d'origine) laisse derrière lui le fond du rectangle qu'il couvre
+(`peel_save`, colonnes et lignes que `lay` peut modifier, découpe comprise) ; à la trame suivante `peel_restore` le remet,
+dans l'ordre inverse, avant les essuyages (`oda_wipes` : rectangles noirs de la liste wipe) et les listes bg, mid, fg.
+`genCLS` efface l'écran (200 lignes) et vide les fonds. Si le tampon est plein, le fond n'est pas sauvegardé (trace) ;
+6 rectangles au plus.
+`tests/test_peel.py` : 12 scénarios aléatoires de deux trames (personnages déplacés, miroirs, découpes, essuyages,
+sur un fond aléatoire) : le fond de la trame 1 réapparaît et la trame 2 est celle de l'oracle ; plus l'effacement.
+
+**Mémoire.** Les tables de décalage ne gardent que 128 entrées (les octets d'image valent au plus `$7F`) : une page par
+décalage (partie haute en `+$00`, basse en `+$80`) au lieu de deux, et `revtab`/`keeptab` à 128 entrées : **1,8 Ko
+regagnés**. Le fichier `.LST` de la salle n'est plus chargé. Carte du haut (en `$C000-$DFFF`, overlay) :
+
+| Zone | Contenu |
+|---|---|
+| `$C000-$D8DA` | bibliothèques (hooks, dessin, lay, loci, decor, peel, drawall, hal) : 6362 octets, doivent finir avant `$D900` |
+| `$D900-$D9FF` | harnais d'essai (libre dans le jeu) |
+| `$DA00-$DB7F` | `IMG_BUF` : une image de personnage lue sur la clé (384) |
+| `$DB80-$DFFF` | fonds sauvegardés (1152 octets : deux rectangles de prince de 10 x 41) |
+
+La plus grosse salle (4302 octets) tient dans les 4352 octets réservés `$8E50-$9F4F`.
 
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
