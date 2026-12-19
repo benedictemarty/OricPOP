@@ -27,12 +27,12 @@ def liste(niveau, salle, data=None):
     data = data or room.Data()
     fichier = io.fichier_salle(niveau, salle, data)
     n = fichier[0]
-    assert n <= 41, "6n + 1 doit tenir sur un octet pour les décalages d'en-tête"
     place = {(fichier[1 + 6 * k], fichier[2 + 6 * k]): 1 + 6 * k for k in range(n)}
     es = entrees(niveau, salle, data)
     sortie = bytearray([len(es)])
     for table, idx, x, y, op in es:
         assert 1 <= y <= 191 and x <= 39, (x, y)
+        assert place[(table, idx)] <= 255, "la liste .LST code le décalage d'en-tête sur un octet (drawall.s n'a pas cette limite)"
         sortie += bytes([place[(table, idx)], x, y, op])
     return bytes(sortie), fichier
 
@@ -40,9 +40,13 @@ def liste(niveau, salle, data=None):
 def reference(niveau, salle, data=None):
     """Écran attendu : 192 lignes de 40 octets, calculé sans le code 6502."""
     lst, fichier = liste(niveau, salle, data)
-    images = io.lire_fichier(fichier)
+    return rendre(entrees(niveau, salle, data), io.lire_fichier(fichier))
+
+
+def rendre(es, images):
+    """Écran attendu pour les entrées ES [(table, index, x, yco, mode)] et les IMAGES du fichier de la salle."""
     mem = [[BLANC] * COLS for _ in range(LIGNES)]
-    for table, idx, x, y, op in entrees(niveau, salle, data):
+    for table, idx, x, y, op in es:
         larg, haut, octets = images[(table, idx)]
         for i in range(haut):
             ligne = y - i

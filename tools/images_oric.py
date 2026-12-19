@@ -76,10 +76,19 @@ def vers_octets(lignes):
     return bytes(0x40 | sum(l[c * 6 + p] << (5 - p) for p in range(6)) for l in lignes for c in range(w))
 
 
+# images de flamme des torches (GAMEBG torchflame ; l'original en tire une au hasard par torche à chaque trame)
+FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
+
+
 def images_de_salle(niveau, salle, data=None):
     """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE)."""
     listes = room.build_lists(niveau, salle, data)
-    return sorted({(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g})
+    images = {(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g}
+    # une torche change de flamme à chaque image : si la salle en a une, il faut les 9 images de flamme
+    flammes = {(0, f) for f in FLAMMES}
+    if images & flammes:
+        images |= flammes
+    return sorted(images)
 
 
 def fichier_salle(niveau, salle, data=None, methode="diffusion"):

@@ -11,6 +11,8 @@ zero    .macro
         * = $9E00
 debut:  sei
         cld
+        lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
+        sta $0314
         ldx #$FF
         txs
         lda #0
@@ -47,4 +49,19 @@ debut:  sei
         sta POP_cutscrn
         #zero POP_VisScrn
         jsr POP_PrepCut
+        .if DRAW
+        jsr POP_ZEROLSTS
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_SURE
+        jsr oric_drawall
+        .endif
 fin:    jmp fin
+
+        .if DRAW
+        * = $C000
+        .include "../src/zp.s"
+ROOM_IMG = ROOMIMG
+        .include "../src/decor.s"
+        .include "../src/drawall.s"
+        .endif

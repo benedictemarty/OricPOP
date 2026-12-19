@@ -15,36 +15,31 @@ salle:
         sta D_N
         bne s_deb
         rts
-s_deb: lda (D_IMG),y       ; D_DAT = D_IMG + 1 + 6 * n : début des pixels
-        asl
-        adc (D_IMG),y       ; 3n (n <= 42)
-        asl                 ; 6n
-        sec                 ; + 1
-        adc D_IMG
-        sta D_DAT
-        lda D_IMG+1
-        adc #0
-        sta D_DAT+1
+s_deb:  jsr s_dat
         inc D_LST           ; saute le compteur
         bne s_ent
         inc D_LST+1
 s_ent:  ldy #0
-        lda (D_LST),y       ; décalage de l'en-tête de l'image
-        tay
-        iny
-        iny
-        lda (D_IMG),y       ; largeur
+        lda (D_LST),y       ; décalage de l'en-tête de l'image dans le fichier
+        clc
+        adc D_IMG
+        sta D_HDR
+        lda D_IMG+1
+        adc #0
+        sta D_HDR+1
+s_ent2: ldy #2              ; (drawall.s entre ici avec D_HDR, D_LST et D_N réglés)
+        lda (D_HDR),y       ; largeur
         sta D_PAS
         iny
-        lda (D_IMG),y       ; hauteur
+        lda (D_HDR),y       ; hauteur
         sta D_HAUT
         iny
-        lda (D_IMG),y       ; position des pixels : D_SRC = D_DAT + position
+        lda (D_HDR),y       ; position des pixels : D_SRC = D_DAT + position
         clc
         adc D_DAT
         sta D_SRC
         iny
-        lda (D_IMG),y
+        lda (D_HDR),y
         adc D_DAT+1
         sta D_SRC+1
         ldy #2              ; YCO : ligne du bas
@@ -108,6 +103,27 @@ s_n:    dec D_N
         beq s_fin
         jmp s_ent
 s_fin:  rts
+
+; D_DAT = D_IMG + 1 + 6 * n : début des pixels du fichier d'images (n images, 6 octets d'en-tête chacune)
+s_dat:  ldy #0
+        lda (D_IMG),y       ; n
+        sta D_T
+        sty D_DAT+1
+        asl
+        rol D_DAT+1         ; 2n
+        clc
+        adc D_T
+        bcc +
+        inc D_DAT+1
++       asl                 ; 6n = 2 x 3n
+        rol D_DAT+1
+        sec                 ; + 1 pour l'octet n
+        adc D_IMG
+        sta D_DAT
+        lda D_DAT+1
+        adc D_IMG+1
+        sta D_DAT+1
+        rts
 
 ; Pose D_HAUT lignes de D_LARG octets (pas de la source : D_PAS) de D_SRC vers D_DST. Le mode est patché.
 poser:

@@ -144,6 +144,22 @@ niveau) en mémoire qu'au démarrage ; alléger les tables de décalage ; charge
 `STARTKID` et `PrepCut` du code d'origine tournent en NMOS (moins de 400 000 cycles). Le prince est à la salle, à la
 case et au sens que dit l'INFO du niveau ; niveaux 1 (chute) et 13 (course) ont un départ spécial vérifié.
 
+## E6.4c-1 (fait) : `oric_drawall`, le décor à partir des listes d'origine
+`src/drawall.s` parcourt les listes bg puis fg **que le code d'origine a construites en mémoire** (`bgX/bgY/bgIMG/bgOP`,
+l'octet 0 de chaque colonne donne le nombre d'entrées), cherche chaque image `(table, numéro)` dans l'en-tête du
+fichier d'images de la salle et la pose avec `salle` (`decor.s`). Plus de fichier `.LST` : la liste vient de SURE.
+`tests/test_start.py` enchaîne niveau brut, début de niveau d'origine, `ZEROLSTS`, `SURE`, `oric_drawall`, et compare
+l'écran à un rendu Python des **listes lues en mémoire** (6 niveaux, 480 000 à 590 000 cycles effacement compris).
+
+Trois points appris :
+- **Les flammes des torches** : l'original en tire une au hasard par torche (`torchflame`, 9 images). Le fichier d'images
+  d'une salle contient maintenant les 9 flammes dès qu'une torche y figure (`images_oric.FLAMMES`), sinon la flamme
+  tirée était absente et ignorée. Une salle peut avoir jusqu'à 48 images : **le décalage d'en-tête sur un octet de
+  `salle` était trop petit**, `decor.s` utilise maintenant un pointeur `D_HDR` de 16 bits.
+- **L'overlay se règle avant le chargement** : `load-mem` vers `$C000-$DFFF` est perdu tant que `$0314` n'a pas reçu `$80`
+  (méthode `Emu.overlay()`, commande `write 314 80`). La HAL en `$C000` suppose cet overlay (RAM de `$C000` à `$DFFF`).
+- Le flux d'un écran complet coûte 500 000 cycles : c'est le dessin d'un changement de salle, pas d'une trame.
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

@@ -10,6 +10,7 @@ D_IMG   = $FA               ; decor.s : 2 octets, fichier d'images de la salle
 D_DAT   = $FC               ; decor.s : 2 octets, début des pixels dans ce fichier
 D_N     = $FE               ; decor.s : entrées restantes
 D_T     = $FF               ; decor.s : temporaire
+D_HDR   = $E6               ; decor.s : 2 octets, en-tête de l'image courante dans le fichier d'images
 ECRAN   = $A000
 LIGNE   = 40                ; octets par ligne de l'écran hires
 L_PTR   = $E0               ; loci.s : 2 octets, destination de la copie

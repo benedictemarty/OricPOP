@@ -45,6 +45,10 @@ class Emu:
             raise RuntimeError(f"{c} : {l}")
         return l
 
+    def overlay(self):
+        """Overlay Microdisc : RAM en $C000-$DFFF (sans cela, un chargement dans cette zone est perdu)."""
+        self.cmd("write 314 80")
+
     def cycles(self):
         return int(re.search(r"cycles=(\d+)", self.cmd("regs")).group(1))
 
