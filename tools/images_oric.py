@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""US-003 : convertisseur des images du jeu d'origine au format C de l'Oric, un fichier par salle.
+
+Format C du prototype : l'écran hires de l'Oric (240 colonnes) reçoit les 192 lignes de l'original SANS
+rééchantillonnage vertical, et chaque octet Apple (7 pixels) devient exactement un octet Oric (6 pixels).
+Conséquences : une image placée à l'octet X de l'Apple se place à l'octet X de l'Oric (mêmes coordonnées
+dans le code d'origine), aucune couture entre blocs superposés (les hauteurs restent entières), et un
+bloc de décor de 4 octets reste de 4 octets. Distorsion : l'image est environ 4 % plus large que sur un
+écran 4:3 (240x192 pixels de 4/240 sur 3/200), invisible à l'oeil.
+
+Réduction horizontale 7 -> 6 pixels : moyenne par aire, puis
+  « seuil » (50 %)          : personnages, contours nets ;
+  « diffusion » (Floyd-Steinberg) : décors, dont les ombres sont des trames de points isolés qu'un seuil effacerait.
+
+Fichier d'une salle (`NNSS.BIN`, NN = niveau, SS = salle) :
+  octet 0         : nombre d'images n
+  n entrées de 6 octets : table (0 = BGTAB1, 1 = BGTAB2), index (1..127), largeur (octets), hauteur,
+                    décalage (16 bits, petit-boutiste) des pixels, depuis le début de la zone de données
+  zone de données : pour chaque image, largeur x hauteur octets, lignes de haut en bas, bit 5 = pixel de
+                    gauche, bit 6 à 1 (octet de pixels hires)
+
+Usage : python3 tools/images_oric.py [SORTIE]   (écrit les 336 salles ; défaut : build/images)"""
+import os
+import sys
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
+sys.path.insert(0, str(POP_NEO / "tools"))
+from popdata import imgtab, room  # noqa: E402
+
+ENTREE, TAILLE_ENTREE = 1, 6
+
+
+def pixels(img):
+    """Lignes de pixels 0/1 de l'original (7 par octet, bit 7 de palette ignoré), de haut en bas."""
+    return [[1 if on else 0 for on, _ in img.bits(y)] for y in range(img.height)]
+
+
+def couverture(ligne):
+    """Réduit une ligne de 7*w pixels à 6*w pixels : part de pixels allumés (0 à 1) de chaque zone."""
+    w7 = len(ligne)
+    w6 = w7 // 7 * 6
+    sortie = []
+    for i in range(w6):
+        a, b = i * 7 / 6, (i + 1) * 7 / 6
+        total = 0.0
+        for j in range(int(a), min(w7, int(b) + 1)):
+            total += max(0.0, min(b, j + 1) - max(a, j)) * ligne[j]
+        sortie.append(total / (b - a))
+    return sortie
+
+
+def reduire(img, methode="seuil"):
+    """Lignes de pixels 0/1 de l'image réduite (largeur 6 par octet de l'original, même hauteur)."""
+    cov = [couverture(l) for l in pixels(img)]
+    if methode == "seuil":
+        return [[1 if v >= 0.5 else 0 for v in l] for l in cov]
+    h, w = len(cov), len(cov[0])
+    sortie = [[0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            v = cov[y][x]
+            on = 1 if v >= 0.5 else 0
+            sortie[y][x] = on
+            e = v - on
+            for dx, dy, k in ((1, 0, 7), (-1, 1, 3), (0, 1, 5), (1, 1, 1)):
+                if 0 <= x + dx < w and y + dy < h:
+                    cov[y + dy][x + dx] += e * k / 16
+    return sortie
+
+
+def vers_octets(lignes):
+    """Octets hires (bit 5 à gauche, bit 6 à 1), largeur * hauteur, lignes de haut en bas."""
+    w = len(lignes[0]) // 6
+    return bytes(0x40 | sum(l[c * 6 + p] << (5 - p) for p in range(6)) for l in lignes for c in range(w))
+
+
+def images_de_salle(niveau, salle, data=None):
+    """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE)."""
+    listes = room.build_lists(niveau, salle, data)
+    return sorted({(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g})
+
+
+def fichier_salle(niveau, salle, data=None, methode="diffusion"):
+    """Contenu du fichier d'images de la salle."""
+    data = data or room.Data()
+    tables = room.bg_tables(data, niveau)
+    entrees, zone = [], bytearray()
+    for table, idx in images_de_salle(niveau, salle, data):
+        img = tables[table][idx - 1]
+        octets = vers_octets(reduire(img, methode))
+        entrees.append((table, idx, img.width, img.height, len(zone)))
+        zone += octets
+    tete = bytearray([len(entrees)])
+    for table, idx, larg, haut, dec in entrees:
+        tete += bytes([table, idx, larg, haut, dec & 0xFF, dec >> 8])
+    return bytes(tete + zone)
+
+
+def lire_fichier(donnees):
+    """Relit un fichier de salle : {(table, index): (largeur, hauteur, octets)}."""
+    n = donnees[0]
+    base = ENTREE + n * TAILLE_ENTREE
+    sortie = {}
+    for k in range(n):
+        table, idx, larg, haut, lo, hi = donnees[ENTREE + k * TAILLE_ENTREE:ENTREE + (k + 1) * TAILLE_ENTREE]
+        dec = base + lo + (hi << 8)
+        sortie[(table, idx)] = (larg, haut, donnees[dec:dec + larg * haut])
+    return sortie
+
+
+def main():
+    sortie = Path(sys.argv[1]) if len(sys.argv) > 1 else RACINE / "build/images"
+    sortie.mkdir(parents=True, exist_ok=True)
+    data = room.Data()
+    tailles = []
+    for niveau in range(1, 15):
+        for salle in range(1, 25):
+            d = fichier_salle(niveau, salle, data)
+            (sortie / f"{niveau:02d}{salle:02d}.BIN").write_bytes(d)
+            tailles.append(len(d))
+    print(f"{len(tailles)} salles : taille moyenne {sum(tailles) // len(tailles)} octets, "
+          f"minimum {min(tailles)}, maximum {max(tailles)}")
+
+
+if __name__ == "__main__":
+    main()

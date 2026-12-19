@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé tel quel (traduit en 6502 NMOS) ; seule la couche matérielle (dessin hires, son AY-3-8910, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.0.1` (projet en démarrage : plan et premiers essais).
+Version : `0.1.0` (sprint 1 terminé : audit NMOS, dessin par tables, convertisseur d'images).
 
 > **Statut** : aucun code de jeu pour l'instant. L'étude de faisabilité (formats d'écran, mémoire, cycles, LOCI) est dans le projet frère `Neo6502POP`, fichier `docs/ETUDE-ORIC.md`, avec les essais et mesures reprises par ce projet. Le plan est dans `docs/PLAN.md`.
 
