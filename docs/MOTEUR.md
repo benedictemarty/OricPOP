@@ -100,6 +100,32 @@ miroir et de masque), soit environ 43 Ko pour 47,5 Ko de RAM hors écran (`$0600
 4 Ko pour les images : une salle (au plus 4 Ko) mais pas une pose du prince en plus : **les poses se chargeront une
 à une** (le prince fait 30 Ko), c'est le sujet du chargeur de poses.
 
+## E6.4b (en cours) : la carte mémoire complète
+`tools/relocate_oric.py` réadresse maintenant 12 modules d'origine (GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS, SUBS,
+FRAMEDEF, SEQTABLE, CTRL, COLL, MOVER, MISC), tous assemblés en NMOS. `tests/test_carte.py` vérifie : aucun
+recouvrement, tout dans la RAM utile (`$0600-$9FFF` et `$C000-$DFFF`), et la liste figée des équivalences d'origine
+non encore portées (images des personnages `chtable1-7`, tampons de fond `peelbuf1/2`, tables Apple `hrtables`,
+`hires`, `unpack`, etc. : E6.4c).
+
+| Zone | Octets | Contenu |
+|---|---|---|
+| `$0400-$05FF` | 512 | variables d'origine (`$200-$3FF` de l'Apple) |
+| `$0600-$32FE` | 11 Ko | GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS |
+| `$3400-$3BC5` | 1990 | listes d'images (`imlists`) |
+| `$3E00-$47FF` | 2560 | « salle 0 » à zéro (256) puis le niveau (`blueprnt`) |
+| `$4800-$8630` | 14,4 Ko | SUBS, FRAMEDEF, SEQTABLE, CTRL, COLL, MOVER, MISC |
+| `$8700-$8BAF` | ~1,2 Ko | `redbufs`, `mobtables`, `savedgame`, `textline`, remplacements `rts` |
+| `$8C00-$9EFF` | 3,8 Ko | images et liste de la salle courante |
+| `$A000-$BFFF` | 8 Ko | écran hires |
+| `$C000-$DA4A` | 6731 | bibliothèques de l'Oric (dessin, décor, lay, loci, hal) |
+| `$DB00-$DFFF` + trous | environ 2,3 Ko | **libre : tampons de fond et images des personnages** |
+
+**Ce qui n'est PAS dans la carte : TOPCTRL, AUTO, SPECIALK, SOUND, MASTER** (5,9 Ko d'original dont 4,0 Ko réels
+pour TOPCTRL, AUTO et SPECIALK). Leurs points d'entrée seront des `rts`. Pour une salle où le prince marche (E7), c'est
+suffisant : ni gardes ni touches spéciales. **Pour le jeu complet ça ne tient pas** : avec AUTO (les gardes), TOPCTRL
+(démarrage et scènes) et SPECIALK en plus, il ne reste plus rien pour les images. Il faudra alors charger des modules
+à la demande depuis la clé (AUTO seulement quand un garde est dans la salle, etc.) : décision pour plus tard.
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

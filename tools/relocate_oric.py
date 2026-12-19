@@ -30,15 +30,41 @@ MODULES = {
     "GAMEBG":   ("gamebg",   0x2300),
     "CTRLSUBS": ("ctrlsubs", 0x2A00),
     "SUBS":     ("subs",     0x4800),
+    # E6.4b : le reste du jeu pour une salle jouable (pas TOPCTRL, AUTO, SPECIALK, SOUND, MASTER : voir STUBS)
+    "FRAMEDEF": ("seqtable", 0x5200),   # Fdef, altset1, altset2, swordtab : 2042 octets ; FRAMEDEF.asm l'appelle `bof`
+    "SEQTABLE": ("seqtab",   0x5A00),
+    "CTRL":     ("ctrl",     0x6400),
+    "COLL":     ("coll",     0x6F00),
+    "MOVER":    ("mover",    0x7600),
+    "MISC":     ("misc",     0x8100),
 }
 # zones de données (sans code) : équivalence -> adresse
-DONNEES = {"imlists": 0x3400, "blueprnt": 0x3F00}   # 256 octets à zéro avant le niveau : le code d'origine lit la « salle 0 »
+DONNEES = {
+    "imlists": 0x3400,
+    "blueprnt": 0x3F00,     # 256 octets à zéro avant le niveau : le code d'origine lit la « salle 0 »
+    "redbufs": 0x8700,      # 310 octets : tampons de réécriture par bloc (2 pages)
+    "mobtables": 0x8900,    # 225 octets ; savedgame à +$F0 : une page
+    "savedgame": 0x89F0,
+    "textline": 0x8A00,     # ligne de texte (40 octets) ; l'emplacement d'origine ($DFD8) est hors de la RAM
+}
+# modules de l'original remplacés par des « rts » (les points d'entrée sont des tables de sauts de 3 octets) :
+# équivalence -> adresse du bloc de remplacement, une page commune $8B00-$8BFF
+STUBS = {"topctrl": 0x8B00, "auto": 0x8B20, "specialk": 0x8B40, "sound": 0x8B80, "msys": 0x8B90, "master": 0x8BA0}
+DONNEES.update(STUBS)
+# une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
+ALIAS = {"bof": "seqtable"}
+# bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets (27 pages), tables alignées sur une page
+HAL = 0xC000
+ROOM_IMG = 0x8C00      # images de la salle courante (16 pages : la plus grosse fait 4083 octets)
+ROOM_LST = 0x9C00      # liste de dessin de la salle (3 pages : 4 x 182 + 1 octets au plus)
+VARS_FIN = 0x0600
 VIRTUELS = {"$200": VARS, "$3c0": VARS + 0x1C0, "$3f0": VARS + 0x1F0}
 
 
 def carte():
     adr = {sym: a for sym, a in MODULES.values()}
     adr.update(DONNEES)
+    adr.update({alias: adr[cible] for alias, cible in ALIAS.items()})
     return adr
 
 
