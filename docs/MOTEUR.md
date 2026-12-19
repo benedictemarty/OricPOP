@@ -65,6 +65,23 @@ pour supprimer le tampon de retournement.
 **Mémoire** : les tables de personnages font 30 Ko pour le prince seul (CHTAB1, 2, 3, 5) : elles ne tiennent pas dans
 les 5 à 6 Ko libres. Il faudra charger les images par pose (E6.4/E7) : décision à prendre avec le chargeur.
 
+## E6.3 (fait) : la page zéro (`src/hal.s`)
+Le code d'origine utilise la page zéro **en entier** (360 variables, 25 octets libres isolés) ; les routines de
+dessin et de chargement ont besoin d'une cinquantaine d'octets. **Règle adoptée : chaque point d'entrée de la HAL
+sauve sa zone de page zéro, travaille dedans, puis la restaure.** Le code d'origine ne voit jamais une de ses
+variables modifiée. Les paramètres passent par des octets absolus (`P_LST`, `P_IMG`, `P_LAY`, `P_NIV`, `P_SAL`, `P_ERR`),
+jamais en page zéro, puisque la zone de travail en recouvre.
+
+| Point d'entrée | Zone sauvée | Octets | Surcoût |
+|---|---|---|---|
+| `hal_salle`, `hal_charger` | `$E0-$FF` | 32 | 450 cycles |
+| `hal_lay` | `$C0-$EB` | 44 | 620 cycles |
+
+Le surcoût (7 cycles par octet sauvé et autant restauré) vaut 2 % d'un dessin de personnage.
+**Test** (`tests/test_zp.py`) : la page zéro est remplie de valeurs aléatoires (trois remplissages), on charge une
+salle par la LOCI, on la dessine, on dessine deux images du prince dont une retournée : la page zéro est
+**identique octet pour octet** après l'appel, et l'écran est celui de la référence quelles que soient ces valeurs.
+Contrôle négatif : sans les points d'entrée de la HAL, la page zéro est modifiée, uniquement dans `$C0-$FF`.
+
 ## Suite de E6
-- E6.3 : la page zéro (HAL et bibliothèques sans collision avec le code d'origine) ;
 - E6.4 : boucle `NextFrame`, clavier, prince immobile à l'écran ; SETINITIALS et le reste des modules.
