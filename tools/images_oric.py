@@ -98,6 +98,30 @@ def fichier_salle(niveau, salle, data=None, methode="diffusion"):
     return bytes(tete + zone)
 
 
+def fichier_table(nom, methode="seuil"):
+    """Fichier d'une table de personnages (IMG.CHTAB1, ...) : octet n, n entrées de 4 octets (décalage 16 bits
+    des pixels depuis le début de la zone, largeur, hauteur) pour les images 1 à n, puis les pixels
+    (format des images de décor). Un personnage est réduit au seuil : contours nets."""
+    images = imgtab.load(nom)
+    tete, zone = bytearray([len(images)]), bytearray()
+    for img in images:
+        tete += bytes([len(zone) & 0xFF, len(zone) >> 8, img.width, img.height])
+        zone += vers_octets(reduire(img, methode))
+    return bytes(tete + zone)
+
+
+def lire_table(donnees):
+    """Relit fichier_table : {numéro (1 à n): (largeur, hauteur, octets)}."""
+    n = donnees[0]
+    base = 1 + 4 * n
+    sortie = {}
+    for k in range(n):
+        lo, hi, larg, haut = donnees[1 + 4 * k:5 + 4 * k]
+        dec = base + lo + (hi << 8)
+        sortie[k + 1] = (larg, haut, donnees[dec:dec + larg * haut])
+    return sortie
+
+
 def lire_fichier(donnees):
     """Relit un fichier de salle : {(table, index): (largeur, hauteur, octets)}."""
     n = donnees[0]

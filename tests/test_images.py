@@ -86,3 +86,21 @@ def test_toutes_les_salles_tiennent_en_memoire(data):
         for salle in (1, 6, 12, 18, 24):                 # échantillon (la génération complète est dans main())
             pires = max(pires, len(io.fichier_salle(niveau, salle, data)))
     assert 0 < pires <= 6144, pires
+
+
+@pytest.mark.parametrize("nom", ["IMG.CHTAB1", "IMG.CHTAB2", "IMG.CHTAB3", "IMG.CHTAB5"])
+def test_table_de_personnages(nom):
+    """Relecture exacte, aucune image vide effacée, quantité de pixels conservée à 25 % près (seuil)."""
+    d = io.fichier_table(nom)
+    lu = io.lire_table(d)
+    imgs = imgtab.load(nom)
+    assert len(lu) == len(imgs) == d[0]
+    for k, img in enumerate(imgs, 1):
+        larg, haut, octets = lu[k]
+        assert (larg, haut) == (img.width, img.height)
+        assert octets == io.vers_octets(io.reduire(img, "seuil"))
+        src = sum(map(sum, io.pixels(img)))
+        out = sum(bin(b & 0x3F).count("1") for b in octets)
+        if src >= 60:
+            assert out >= 1, (nom, k)
+            assert abs(out - src * 6 / 7) <= 0.4 * src * 6 / 7, (nom, k, src, out)

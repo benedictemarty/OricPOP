@@ -31,7 +31,40 @@ Seules les 4 instructions 65C02 de l'audit (US-001, code de vitesse de l'IIgs) s
   est préparé par `roomtest_build.initialised_level` de Neo6502POP (réplique de la règle d'origine) ;
 - la RAM de Phosphoric démarre avec un motif : les tests la mettent à zéro, comme l'émulateur de Neo.
 
+## E6.2 (fait) : dessin des personnages (`src/lay.s`)
+L'équivalent du `LAY` d'origine (HIRES.S) pour l'Oric : modes **ET, OU, STA, MASQUE**, **décalage** de 0 à 5
+pixels par les tables de `dessin.s`, **image retournée** (miroir) et **découpe** de l'écran (colonnes et lignes),
+avec les mêmes sémantiques que l'original : zone couverte par l'image pour STA et ET, halo d'un pixel limité à
+l'octet pour MASQUE (`keeptab`, comme `MASKTAB`). Le décalage d'origine de 0 à 6 pixels Apple devient
+0, 1, 2, 3, 3, 4, 5 pixels Oric (7 pixels Apple = 6 pixels Oric).
+
+**Tests** (`tests/test_lay.py`, Phosphoric contre un oracle Python écrit avec des entiers, sans tables) : 48
+combinaisons mode × décalage × miroir, **300 cas aléatoires** (tailles, positions qui débordent de tous les côtés,
+découpes), et une scène complète (salle + cinq images du prince) identique à la référence.
+Les images des personnages sont converties par `images_oric.fichier_table` (réduction au seuil) :
+CHTAB1 9,0 Ko, CHTAB2 8,9 Ko, CHTAB3 6,0 Ko, CHTAB5 6,1 Ko, garde 5,3 Ko.
+
+**Coûts mesurés** pour une image du prince (9 octets × 41 lignes), en cycles :
+
+| Mode | normal | retourné (tampon) |
+|---|---|---|
+| OU | 24 700 | – |
+| STA | 27 600 | – |
+| MASQUE (personnages) | 31 600 | 43 700 |
+
+C'est plus que les 14 200 de la bibliothèque `dessiner` (OU seul, sans découpe) : le coût vient surtout de la
+préparation de chaque ligne (patch des opérandes, les deux octets de bord par la voie générale, ≈ 270 cycles
+par ligne contre ≈ 330 pour les 9 octets utiles). **Risque pour le budget** (83 000 cycles par image à 12 images
+par seconde, logique du jeu 25 000 à 39 000) : un prince en MASQUE retourné (44 000) plus la logique en combat
+(39 000) laisse peu pour l'ombre, l'épée et l'adversaire. Pistes d'optimisation, à mesurer : boucles
+spécialisées par mode sans patch, octets de bord en ligne, tables de décalage retournées (`hir`, `lor`, +3 Ko)
+pour supprimer le tampon de retournement.
+
+**Image** : `docs/prince-oric.png` (salle 1 du niveau 1 avec cinq images du prince, dont deux retournées).
+
+**Mémoire** : les tables de personnages font 30 Ko pour le prince seul (CHTAB1, 2, 3, 5) : elles ne tiennent pas dans
+les 5 à 6 Ko libres. Il faudra charger les images par pose (E6.4/E7) : décision à prendre avec le chargeur.
+
 ## Suite de E6
-- E6.2 : décalage, masques et modes de dessin du prince, avec les images de personnages ;
 - E6.3 : la page zéro (HAL et bibliothèques sans collision avec le code d'origine) ;
 - E6.4 : boucle `NextFrame`, clavier, prince immobile à l'écran ; SETINITIALS et le reste des modules.
