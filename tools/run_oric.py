@@ -2,7 +2,7 @@
 """make run_oric : lance l'Oric (Phosphoric, avec fenêtre) sur le décor d'une salle dessiné par le code d'origine.
 
 Chaîne exécutée sur l'Oric émulé : niveau brut, début de niveau d'origine (SETINITIALS, STARTKID, PrepCut),
-ZEROLSTS + SURE d'origine, puis `oric_drawall`. Le prince n'est pas encore dessiné (E6.4c-2).
+ZEROLSTS + SURE d'origine, puis `oric_drawall`. Le prince (image lue sur la clé, `POP/Cn/NNN.IMG`) est dessiné, immobile.
 Usage : python3 tools/run_oric.py [--level N] [--shot FICHIER.png]"""
 import argparse
 import sys
@@ -35,14 +35,14 @@ def lancer(niveau, capture=None):
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
     extra = ["--screenshot-at", f"6000000:{capture}"] if capture else []
-    e = ph.Emu(tempfile.mkdtemp(prefix="usb-"), fenetre=not capture, extra=extra)
+    e = ph.Emu(ts.cle_personnages(), fenetre=not capture, extra=extra)
     e.overlay()
     e.cmd(f"load-mem {d / 'zero.bin'} 400")
     for nom, (adr, _, _) in modules.items():
         e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
     e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
     e.cmd(f"load-mem {d / 'brut.bin'} {ro.DONNEES['blueprnt']:X}")
-    e.cmd(f"load-mem {binf} 9E00")
+    e.cmd(f"load-mem {binf} 9F00")
     e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
     e.cmd(f"set PC {lab['debut']:X}")
     e.p.stdin.write("continue\n")

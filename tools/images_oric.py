@@ -143,6 +143,27 @@ def lire_fichier(donnees):
     return sortie
 
 
+# tables de personnages communes à tous les niveaux : numéro de table du jeu (0 à 6) -> fichier d'images d'origine
+PERSOS = {0: "IMG.CHTAB1", 1: "IMG.CHTAB2", 2: "IMG.CHTAB3", 4: "IMG.CHTAB5", 6: "IMG.CHTAB7"}
+
+
+def fichier_image(img, methode="seuil"):
+    """Fichier d'une image de personnage (POP/Cn/NNN.IMG) : largeur, hauteur, puis les pixels (lignes de haut en bas)."""
+    return bytes([img.width, img.height]) + vers_octets(reduire(img, methode))
+
+
+def ecrire_personnages(dossier):
+    """Écrit POP/Cn/NNN.IMG pour chaque image des tables PERSOS ; rend le nombre de fichiers."""
+    n = 0
+    for table, nom in PERSOS.items():
+        sous = Path(dossier) / f"C{table}"
+        sous.mkdir(parents=True, exist_ok=True)
+        for img in imgtab.load(nom):
+            (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
+            n += 1
+    return n
+
+
 def main():
     sortie = Path(sys.argv[1]) if len(sys.argv) > 1 else RACINE / "build/images"
     sortie.mkdir(parents=True, exist_ok=True)

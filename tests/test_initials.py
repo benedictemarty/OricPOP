@@ -48,7 +48,7 @@ def executer(modules, niveau):
         for nom, (adr, _, _) in modules.items():
             e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
         e.cmd(f"load-mem {brut} {ro.DONNEES['blueprnt']:X}")
-        e.cmd(f"load-mem {binf} 9E00")
+        e.cmd(f"load-mem {binf} 9F00")
         e.cmd(f"set PC {lab['debut']:X}")
         e.cmd(f"break {lab['fin']:X}")
         e.cmd("continue")

@@ -160,6 +160,25 @@ Trois points appris :
   (méthode `Emu.overlay()`, commande `write 314 80`). La HAL en `$C000` suppose cet overlay (RAM de `$C000` à `$DFFF`).
 - Le flux d'un écran complet coûte 500 000 cycles : c'est le dessin d'un changement de salle, pas d'une trame.
 
+## E6.4c-2 (fait) : le prince à l'écran, par le code d'origine
+`oric_drawall` (`src/drawall.s`) dessine maintenant, dans l'ordre d'origine, les listes **bg, mid, fg**. La liste mid
+(`midX`, `midOFF`, `midY`, `midIMG`, `midOP`, `midTYP`, `midTAB`, fenêtre `midCU/CD/CL/CR`) est celle que l'`addchars` et le
+`fast` d'origine construisent : chaque personnage passe par `lay` avec le décalage `0,1,2,3,3,4,5` (pixels Apple -> Oric),
+le miroir (bit 7 du mode), la découpe, et le mode d'origine (0 ET, 1 OU, 2 STA, 4 MASQUE ; **3, l'ombre, est dessinée en OU
+pour l'instant**). Une image de type « décor » vient du fichier de la salle, une image de personnage de la clé.
+- **Images de personnages sur la clé** : `POP/Cn/NNN.IMG` (largeur, hauteur, pixels), 266 fichiers pour les tables
+  0, 1, 2, 4 et 6 (CHTAB1, 2, 3, 5, 7), `images_oric.ecrire_personnages`. Les tables 3 et 5 (CHTAB4 et CHTAB6 :
+  gardes, selon le niveau) ne sont pas encore écrites. `loci.s` : `charger_image` (A = table, X = image) lit dans
+  `IMG_BUF` (`$DE00`, 512 octets).
+- **`DIMCHAR` d'origine** lisait la taille de l'image dans les tables Apple par le module HIRES : redirigé vers
+  `oric_dimchar` (`src/hooks.s`, à `$C000`), qui lit l'en-tête du fichier de l'image et rend la page zéro `$E0-$FF`
+  intacte. Les appels au module HIRES et à MASTER tombent sur des `rts` (bloc de remplacement de 288 octets).
+- **Vérification** : `tests/test_start.py` rejoue, avec l'oracle de `lay` en Python, la liste bg lue en mémoire, les
+  personnages de la liste mid lue en mémoire, puis la liste fg : l'écran de l'Oric est identique, sur 6 niveaux.
+  Le prince est visible : `docs/run-oric-niveau1.png` (il tombe, départ spécial du niveau 1) et
+  `docs/run-oric-niveau4.png` (devant la porte).
+- Pas encore : le fond sauvegardé sous le personnage (peel), les essuyages, la boucle d'images, le clavier.
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

@@ -21,5 +21,5 @@ python3 -m pytest tests/ -q -p no:cacheprovider
 
 ## Lancer
 
-- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le décor de départ du niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé. Le prince n'est pas encore dessiné.
+- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le décor de départ du niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé. Le prince est dessiné, immobile (pas encore de boucle d'images ni de clavier).
 - `make test` : tous les tests.

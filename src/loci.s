@@ -24,10 +24,19 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
+IMG_BUF      = $DE00        ; 512 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
         pha                 ; niveau
         txa
+        pha                 ; salle
+        ldx #14             ; gabarit du nom : 1:/POP/NNSS.BIN
+        stx l_len
+-       lda gab_salle,x
+        sta l_nom,x
+        dex
+        bpl -
+        pla
         jsr chiffres        ; salle : dizaines en X, unités en A
         sta l_nom+10
         stx l_nom+9
@@ -68,6 +77,39 @@ charger_salle:
         clc
 l_fin:  rts
 
+; `charger_image` : A = table de personnage (0 à 6), X = image (1 à 255) ; lit POP/Cn/NNN.IMG dans IMG_BUF
+; (largeur, hauteur, puis les pixels). Sortie : carry = 1 et A = errno si le fichier manque.
+charger_image:
+        pha
+        txa
+        pha
+        ldx #16
+        stx l_len
+-       lda gab_image,x
+        sta l_nom,x
+        dex
+        bpl -
+        pla                 ; image : centaines, dizaines, unités
+        ldy #'0'
+-       cmp #100
+        bcc +
+        sbc #100
+        iny
+        bne -
++       sty l_nom+10
+        jsr chiffres
+        sta l_nom+12
+        stx l_nom+11
+        pla
+        clc
+        adc #'0'
+        sta l_nom+8
+        lda #<IMG_BUF
+        sta L_PTR
+        lda #>IMG_BUF
+        sta L_PTR+1
+        jmp charger
+
 ; A (0 à 99) -> A = chiffre des unités, X = chiffre des dizaines, en ASCII
 chiffres:
         ldx #'0'
@@ -81,7 +123,7 @@ chiffres:
 
 ; Lit le fichier l_nom dans la RAM à partir de L_PTR. Carry = 1 si erreur (A = errno).
 charger:
-        ldx #l_nom_fin-l_nom-1  ; la pile de la LOCI reçoit le nom à l'envers
+        ldx l_len           ; la pile de la LOCI reçoit le nom à l'envers
 -       lda l_nom,x
         sta MIA_XSTACK
         dex
@@ -154,7 +196,9 @@ l_err:  lda MIA_ERRNO
 l_op:   sta MIA_OP
         jmp MIA_SPIN        ; retour : A, X
 
-l_nom:  .text "1:/POP/NNSS.BIN"
-l_nom_fin:
+l_nom:  .fill 17            ; nom du fichier en cours de lecture (au plus 17 caractères)
+l_len:  .byte 0             ; longueur du nom moins 1
+gab_salle: .text "1:/POP/NNSS.BIN"
+gab_image: .text "1:/POP/C0/NNN.IMG"
 ext_bin: .text "BIN"
 ext_lst: .text "LST"

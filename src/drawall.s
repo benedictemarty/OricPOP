@@ -40,7 +40,8 @@ oda_b1: stx oda_x
         ldx oda_x
         inx
         bne oda_b
-oda_f0: ldx #1
+oda_f0: jsr oda_mid
+        ldx #1
 oda_f:  cpx POP_fgX
         beq oda_f1
         bcs oda_fin
@@ -62,42 +63,9 @@ oda_fin: rts
 ; Une entrée : cherche (table, numéro) dans l'en-tête du fichier (n entrées de 6 octets, n jusqu'à 255), puis
 ; entre dans salle (decor.s) avec D_HDR sur l'en-tête trouvé et une liste d'une entrée.
 oda_un: lda oda_ei
-        and #$7F
-        sta D_T                     ; numéro
-        lda oda_ei
-        asl                         ; bit 7 -> retenue
-        lda #0
-        rol
-        sta oda_tb                  ; table 0 ou 1
-        ldy #0
-        lda (D_IMG),y
-        beq oda_non                 ; fichier sans image
-        sta D_N                     ; images restantes à examiner
-        lda D_IMG                   ; D_HDR = premier en-tête (D_IMG + 1)
-        clc
-        adc #1
-        sta D_HDR
-        lda D_IMG+1
-        adc #0
-        sta D_HDR+1
-oda_s:  ldy #0
-        lda (D_HDR),y               ; table
-        cmp oda_tb
-        bne oda_n
-        iny
-        lda (D_HDR),y               ; numéro
-        cmp D_T
-        beq oda_ok
-oda_n:  lda D_HDR
-        clc
-        adc #6
-        sta D_HDR
-        bcc oda_n2
-        inc D_HDR+1
-oda_n2: dec D_N
-        bne oda_s
-oda_non: rts
-oda_ok: lda oda_ex
+        jsr oda_cherche
+        bcs oda_non
+        lda oda_ex
         sta oda_mini+2
         lda oda_ey
         sta oda_mini+3
@@ -110,6 +78,7 @@ oda_ok: lda oda_ex
         lda #1
         sta D_N
         jmp s_ent2
+oda_non: rts
 
 ; Efface les 192 lignes de l'écran (blanc : $40).
 oda_cls:
@@ -126,4 +95,177 @@ oda_c:  sta (D_DST),y
         inc D_DST+1
         dex
         bne oda_c
+        rts
+
+; ---------------------------------------------------------------------------------------------------------
+; Liste mid : personnages et images décalées (midX, midOFF, midY, midIMG, midOP, midTYP, midTAB, midCU, midCD,
+; midCL, midCR). Type : bits 0-6 = 0 pour « fastlay » (ni décalage ni découpe), bit 7 = image d'une table de
+; personnage (sinon : image de décor du fichier de la salle). Mode : bits 0-6 (0 ET, 1 OU, 2 STA, 3 ombre, 4 MASQUE),
+; bit 7 = image retournée. Les personnages sont lus un par un sur la clé (charger_image) dans IMG_BUF.
+oda_off: .byte 0
+oda_ty:  .byte 0
+oda_tab: .byte 0
+oda_cu:  .byte 0
+oda_cd:  .byte 0
+oda_cl:  .byte 0
+oda_cr:  .byte 0
+oda_sh:  .byte 0, 1, 2, 3, 3, 4, 5      ; décalage Apple (0 à 6 pixels de 7) -> décalage Oric (pixels de 6)
+
+oda_mid:
+        ldx #1
+om_l:   cpx POP_midX
+        beq om_1
+        bcs om_fin
+om_1:   stx oda_x
+        lda POP_midIMG,x
+        and #$7F
+        beq om_n                    ; image 0 : rien
+        lda POP_midIMG,x
+        sta oda_ei
+        lda POP_midX,x
+        sta oda_ex
+        lda POP_midY,x
+        sta oda_ey
+        lda POP_midOP,x
+        sta oda_eo
+        lda POP_midOFF,x
+        sta oda_off
+        lda POP_midTYP,x
+        sta oda_ty
+        lda POP_midTAB,x
+        sta oda_tab
+        lda POP_midCU,x
+        sta oda_cu
+        lda POP_midCD,x
+        sta oda_cd
+        lda POP_midCL,x
+        sta oda_cl
+        lda POP_midCR,x
+        sta oda_cr
+        jsr oda_un_mid
+om_n:   ldx oda_x
+        inx
+        bne om_l
+om_fin: rts
+
+oda_un_mid:
+        lda oda_ty
+        and #$7F
+        bne om_lay
+        lda #0                      ; fastlay : image au pixel près de l'octet, pleine fenêtre, table 0
+        sta oda_off
+        sta oda_cu
+        sta oda_cl
+        sta oda_tab
+        lda #192
+        sta oda_cd
+        lda #40
+        sta oda_cr
+om_lay: lda oda_ty
+        bmi om_perso
+        ; image de décor : dans le fichier de la salle
+        lda oda_ei
+        jsr oda_cherche
+        bcc +
+        rts                         ; absente du fichier
++       ldy #2
+        lda (D_HDR),y
+        sta LY_LARG
+        iny
+        lda (D_HDR),y
+        sta LY_HAUT
+        iny
+        lda (D_HDR),y               ; pixels = D_DAT + position
+        clc
+        adc D_DAT
+        sta LY_IMG
+        iny
+        lda (D_HDR),y
+        adc D_DAT+1
+        sta LY_IMG+1
+        jmp om_param
+om_perso:
+        lda oda_ei                  ; image d'un personnage : lue sur la clé
+        and #$7F
+        tax
+        lda oda_tab
+        jsr charger_image
+        bcc +
+        rts
++       lda IMG_BUF
+        sta LY_LARG
+        lda IMG_BUF+1
+        sta LY_HAUT
+        lda #<(IMG_BUF+2)
+        sta LY_IMG
+        lda #>(IMG_BUF+2)
+        sta LY_IMG+1
+om_param:
+        lda oda_ex
+        sta LY_X
+        lda oda_ey
+        sta LY_Y
+        ldx oda_off
+        lda oda_sh,x
+        sta LY_SH
+        lda oda_eo
+        and #$7F
+        cmp #3                      ; ombre (XOR) : pas encore portée, dessinée en OU
+        bne +
+        lda #1
++       sta D_T
+        lda oda_eo
+        and #$80
+        ora D_T
+        sta LY_OP
+        lda oda_cl
+        sta LY_CL
+        lda oda_cr
+        sta LY_CR
+        lda oda_cu
+        sta LY_CU
+        lda oda_cd
+        sta LY_CD
+        jmp lay
+
+; Cherche l'image A (bit 7 = table) dans l'en-tête du fichier de la salle : carry = 0 et D_HDR sur son en-tête.
+oda_cherche:
+        sta D_T
+        asl                         ; bit 7 -> retenue
+        lda #0
+        rol
+        sta oda_tb
+        lda D_T
+        and #$7F
+        sta D_T
+        ldy #0
+        lda (D_IMG),y
+        beq oc_non
+        sta D_N
+        lda D_IMG
+        clc
+        adc #1
+        sta D_HDR
+        lda D_IMG+1
+        adc #0
+        sta D_HDR+1
+oc_s:   ldy #0
+        lda (D_HDR),y
+        cmp oda_tb
+        bne oc_n
+        iny
+        lda (D_HDR),y
+        cmp D_T
+        beq oc_ok
+oc_n:   lda D_HDR
+        clc
+        adc #6
+        sta D_HDR
+        bcc oc_n2
+        inc D_HDR+1
+oc_n2:  dec D_N
+        bne oc_s
+oc_non: sec
+        rts
+oc_ok:  clc
         rts

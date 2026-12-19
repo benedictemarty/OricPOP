@@ -43,9 +43,11 @@ def reference(niveau, salle, data=None):
     return rendre(entrees(niveau, salle, data), io.lire_fichier(fichier))
 
 
-def rendre(es, images):
-    """Écran attendu pour les entrées ES [(table, index, x, yco, mode)] et les IMAGES du fichier de la salle."""
-    mem = [[BLANC] * COLS for _ in range(LIGNES)]
+def rendre(es, images, depart=None):
+    """Écran attendu pour les entrées ES [(table, index, x, yco, mode)] et les IMAGES du fichier de la salle,
+    à partir de l'écran DEPART (octets ; sinon un écran blanc)."""
+    mem = [[BLANC] * COLS for _ in range(LIGNES)] if depart is None else \
+        [list(depart[i * COLS:(i + 1) * COLS]) for i in range(LIGNES)]
     for table, idx, x, y, op in es:
         larg, haut, octets = images[(table, idx)]
         for i in range(haut):

@@ -2,7 +2,7 @@
         .cpu "6502"
         .include "symboles.inc"
 
-        * = $9E00
+        * = $9F00
 debut:  sei
         cld
         ldx #$FF

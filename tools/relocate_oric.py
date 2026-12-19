@@ -36,10 +36,12 @@ ALIGNES = set()
 PAGES = {"imlists", "salle0", "redbufs", "mobtables"}
 TAILLES_FIXES = {"FRAMEDEF": 2042}
 # zones de données qui suivent, en octets : (équivalence, taille)
+STUBS_TAILLE = 0x120
 ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 310), ("mobtables", 0xF0),
-         ("savedgame", 6), ("textline", 40), ("stubs", 0xB0)]
+         ("savedgame", 6), ("textline", 40), ("stubs", STUBS_TAILLE)]
 # modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
-STUB_DECALAGES = {"auto": 0x00, "specialk": 0x20, "sound": 0x60, "msys": 0x70, "master": 0x80}
+# (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
+STUB_DECALAGES = {"auto": 0x00, "specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
 ROOM_IMG_TAILLE = 4096     # la plus grosse salle fait 4083 octets
 ROOM_LST_TAILLE = 768      # 4 x 182 + 1 octets au plus
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
@@ -96,6 +98,9 @@ def reecrire(texte, nom):
     """Texte du module réadressé."""
     adr = carte()
     texte = texte.replace('.cpu "w65c02"', '.cpu "6502"')
+    if nom == "GRAFIX":      # DIMCHAR d'origine passe par le module HIRES : remplacé par oric_dimchar (src/hooks.s)
+        assert texte.count(" jmp DIMCHAR\n") == 1
+        texte = texte.replace(" jmp DIMCHAR\n", f" jmp ${HAL:04x} ; oric_dimchar\n")
     for sym, a in adr.items():
         texte = re.sub(rf"(?m)^{sym} = \$[0-9a-f]+", f"{sym} = ${a:04x}", texte)
     if nom in MODULES:
@@ -112,7 +117,7 @@ def reecrire(texte, nom):
 def stubs():
     """Remplacement des modules non portés (AUTO, SPECIALK, SOUND, MASTER) : des `rts` ; rend (adresse, octets).
     Toute entrée de leurs tables de sauts (3 octets) tombe sur un `rts`."""
-    return DONNEES["stubs"], bytes([0x60]) * 0xB0
+    return DONNEES["stubs"], bytes([0x60]) * STUBS_TAILLE
 
 
 def symboles(chemin):

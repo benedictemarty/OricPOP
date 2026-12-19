@@ -16,7 +16,7 @@ RAM = [(0x0600, 0xA000), (0xC000, 0xE000)]
 # équivalences d'origine sans équivalent sur l'Oric à ce stade (E6.4c les traite : images de personnages,
 # tampons de fond, tables Apple de l'écran) ; si cette liste change, le test échoue et force à le dire
 NON_PORTEES = {"chtable1", "chtable2", "chtable3", "chtable4", "chtable5", "chtable6", "chtable7", "bgtable1",
-               "bgtable2", "menudata", "hrtables", "unpack", "hires", "rw18", "peelbuf1",
+               "bgtable2", "menudata", "hrtables", "unpack", "rw18", "peelbuf1",
                "peelbuf2", "bluecopy", "debugs", "params", "spkr"}
 
 
@@ -28,7 +28,7 @@ def modules():
 def taille_hal(tmp):
     """Taille des bibliothèques de l'Oric, assemblées ensemble."""
     src = tmp / "hal_all.s"
-    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "dessin", "decor", "lay", "loci", "hal"))
+    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "dessin", "decor", "lay", "loci", "hal"))
     src.write_text(f'.cpu "6502"\n* = ${ro.HAL:04x}\n{inc}\n')
     sortie = tmp / "hal_all.bin"
     r = subprocess.run(["64tass", "-q", "-Wno-portable", "-C", "-a", "--nostart", "-o", str(sortie), str(src)],
@@ -44,10 +44,10 @@ def blocs(modules, tmp):
           ("redbufs", ro.DONNEES["redbufs"], 310),
           ("mobtables+savedgame", ro.DONNEES["mobtables"], 0xF0 + 6),
           ("textline", ro.DONNEES["textline"], 40),
-          ("remplacements rts", ro.DONNEES["stubs"], 0xB0),
+          ("remplacements rts", ro.DONNEES["stubs"], ro.STUBS_TAILLE),
           ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
           ("liste de la salle", ro.ROOM_LST, ro.ROOM_LST_TAILLE),
-          ("harnais d'essai", 0x9E00, 0x200),
+          ("harnais d'essai", 0x9F00, 0x100),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]
     return b
 

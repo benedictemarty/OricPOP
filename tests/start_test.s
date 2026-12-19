@@ -8,7 +8,7 @@ zero    .macro
         sta \1
         .endm
 
-        * = $9E00
+        * = $9F00
 debut:  sei
         cld
         .if RUN
@@ -64,7 +64,14 @@ debut:  sei
         lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_SURE
-        jsr oric_drawall
+        jsr oric_drawall           ; décor (bg, fg)
+deco:
+        jsr POP_ZEROLSTS           ; DoFast d'origine : les personnages
+        lda POP_VisScrn
+        sta POP_SCRNUM
+        jsr POP_addchars
+        jsr POP_fast
+        jsr oric_drawall           ; liste mid seule : bg et fg sont vides
         .endif
 fin:    jmp fin
 
@@ -72,6 +79,10 @@ fin:    jmp fin
         * = $C000
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
+        .include "../src/hooks.s"
+        .include "../src/dessin.s"
+        .include "../src/lay.s"
+        .include "../src/loci.s"
         .include "../src/decor.s"
         .include "../src/drawall.s"
         .endif
