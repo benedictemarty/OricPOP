@@ -11,6 +11,16 @@ zero    .macro
         * = $9E00
 debut:  sei
         cld
+        .if RUN
+        ldx #0                    ; texte sous l'image : lignes 25 à 27 ($BF68-$BFDE) à zéro (attribut : encre noire),
+-       lda #0                    ; puis l'attribut de mode dans la dernière cellule ($BFDF) : HIRES 50 Hz (30)
+        sta $BF68,x
+        inx
+        cpx #$77
+        bne -
+        lda #30
+        sta $BFDF
+        .endif
         lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
         sta $0314
         ldx #$FF

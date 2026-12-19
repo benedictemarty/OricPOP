@@ -51,7 +51,7 @@ def executer(modules, niveau, data, dessin=False):
     brut = d / "brut.bin"
     brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     binf, lab = ph.assembler(ROOT / "tests/start_test.s",
-                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}",
+                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0",
                               f"ROOMIMG={ro.ROOM_IMG}"],
                              include=d)
     (d / "zero.bin").write_bytes(bytes(0x9C00))

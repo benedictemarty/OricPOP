@@ -18,3 +18,8 @@ python3 -m pytest tests/ -q -p no:cacheprovider
 ```
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
+
+## Lancer
+
+- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le décor de départ du niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé. Le prince n'est pas encore dessiné.
+- `make test` : tous les tests.

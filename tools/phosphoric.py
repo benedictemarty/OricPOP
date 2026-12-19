@@ -23,9 +23,10 @@ def assembler(src, defs=(), include=None):
 
 
 class Emu:
-    def __init__(self, usb):
-        self.p = subprocess.Popen([EMU, "-n", "--control", "-m", "atmos", "-r", ROM, "--loci",
-                                   "--loci-usb", "none", "--loci-usb", str(usb)],
+    def __init__(self, usb, fenetre=False, extra=()):
+        """FENETRE : ouvre la fenêtre de l'émulateur (sinon sans écran, pour les tests)."""
+        self.p = subprocess.Popen([EMU, *([] if fenetre else ["-n"]), "--control", "-m", "atmos", "-r", ROM, "--loci",
+                                   "--loci-usb", "none", "--loci-usb", str(usb), *extra],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.attendre("EVT stopped")
 

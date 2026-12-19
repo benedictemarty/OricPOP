@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""make run_oric : lance l'Oric (Phosphoric, avec fenêtre) sur le décor d'une salle dessiné par le code d'origine.
+
+Chaîne exécutée sur l'Oric émulé : niveau brut, début de niveau d'origine (SETINITIALS, STARTKID, PrepCut),
+ZEROLSTS + SURE d'origine, puis `oric_drawall`. Le prince n'est pas encore dessiné (E6.4c-2).
+Usage : python3 tools/run_oric.py [--level N] [--shot FICHIER.png]"""
+import argparse
+import sys
+import tempfile
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE / "tools"))
+sys.path.insert(0, str(RACINE / "tests"))
+import phosphoric as ph  # noqa: E402
+import relocate_oric as ro  # noqa: E402
+import test_start as ts  # noqa: E402
+
+
+def lancer(niveau, capture=None):
+    from popdata import room
+    import popdata
+    import images_oric as io
+    data = room.Data()
+    modules = ro.construire()
+    d = Path(tempfile.mkdtemp(prefix="run-"))
+    (d / "symboles.inc").write_text("".join(f"POP_{n} = ${ts.symbole(modules, n):04x}\n" for n in ts.NOMS))
+    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()
+    (d / "brut.bin").write_bytes(brut)
+    binf, lab = ph.assembler(RACINE / "tests/start_test.s",
+                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}",
+                              "DRAW=1", "RUN=1", f"ROOMIMG={ro.ROOM_IMG}"], include=d)
+    (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
+    (d / "zero.bin").write_bytes(bytes(0x9C00))
+    adr_stubs, oct_stubs = ro.stubs()
+    (d / "stubs.bin").write_bytes(oct_stubs)
+    extra = ["--screenshot-at", f"6000000:{capture}"] if capture else []
+    e = ph.Emu(tempfile.mkdtemp(prefix="usb-"), fenetre=not capture, extra=extra)
+    e.overlay()
+    e.cmd(f"load-mem {d / 'zero.bin'} 400")
+    for nom, (adr, _, _) in modules.items():
+        e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
+    e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
+    e.cmd(f"load-mem {d / 'brut.bin'} {ro.DONNEES['blueprnt']:X}")
+    e.cmd(f"load-mem {binf} 9E00")
+    e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
+    e.cmd(f"set PC {lab['debut']:X}")
+    e.p.stdin.write("continue\n")
+    e.p.stdin.flush()
+    return e
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--level", type=int, default=1)
+    ap.add_argument("--shot")
+    a = ap.parse_args()
+    e = lancer(a.level, a.shot)
+    try:
+        e.p.wait()
+    except KeyboardInterrupt:
+        e.p.terminate()
