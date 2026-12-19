@@ -1,0 +1,50 @@
+; Harnais E6.4b : début de niveau d'origine en 6502 NMOS (port de `level_start` de Neo6502POP, sans le dessin).
+; Les symboles POP_* viennent de symboles.inc ; paramètres par -D : LEVELNO, BGSET, KIDSWORD.
+        .cpu "6502"
+        .include "symboles.inc"
+
+zero    .macro
+        lda #0
+        sta \1
+        .endm
+
+        * = $9E00
+debut:  sei
+        cld
+        ldx #$FF
+        txs
+        lda #0
+        tax
+-       sta $00,x                 ; page zéro et variables d'origine à zéro
+        sta $0400,x
+        sta $0500,x
+        inx
+        bne -
+        lda #LEVELNO
+        sta POP_level
+        sta POP_NextLevel
+        jsr POP_SETINITIALS       ; niveau brut -> état de départ (E6.4a)
+        lda #BGSET
+        sta POP_BGset1
+        lda #$80
+        sta POP_yellowflag
+        lda #86
+        sta POP_ShadFace
+        lda #KIDSWORD
+        sta POP_gotsword
+        lda #2
+        sta POP_ShadID
+        jsr POP_initialguards
+        lda #$FF
+        sta POP_MinLeft
+        sta POP_SecLeft
+        sta POP_cutorder
+        lda #1
+        sta POP_soundon
+        jsr POP_initCDbuf
+        jsr POP_startkid
+        lda POP_KidScrn           ; FirstFrame : cutscrn <- KidScrn, puis PrepCut
+        sta POP_cutscrn
+        #zero POP_VisScrn
+        jsr POP_PrepCut
+fin:    jmp fin

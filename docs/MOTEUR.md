@@ -100,31 +100,49 @@ miroir et de masque), soit environ 43 Ko pour 47,5 Ko de RAM hors écran (`$0600
 4 Ko pour les images : une salle (au plus 4 Ko) mais pas une pose du prince en plus : **les poses se chargeront une
 à une** (le prince fait 30 Ko), c'est le sujet du chargeur de poses.
 
-## E6.4b (en cours) : la carte mémoire complète
-`tools/relocate_oric.py` réadresse maintenant 12 modules d'origine (GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS, SUBS,
-FRAMEDEF, SEQTABLE, CTRL, COLL, MOVER, MISC), tous assemblés en NMOS. `tests/test_carte.py` vérifie : aucun
-recouvrement, tout dans la RAM utile (`$0600-$9FFF` et `$C000-$DFFF`), et la liste figée des équivalences d'origine
-non encore portées (images des personnages `chtable1-7`, tampons de fond `peelbuf1/2`, tables Apple `hrtables`,
-`hires`, `unpack`, etc. : E6.4c).
+## E6.4b (en cours) : la carte mémoire et le début de niveau d'origine
+`tools/relocate_oric.py` calcule la carte (`_plan`) et réadresse 13 modules d'origine : GRAFIX, TABLES, FRAMEADV, GAMEBG,
+CTRLSUBS, SUBS, FRAMEDEF, SEQTABLE, CTRL, COLL, MOVER, MISC, **TOPCTRL** (indispensable : `PrepCut`, `ctrlplayer`).
+Tous assemblent en NMOS. AUTO, SPECIALK, SOUND et MASTER sont remplacés par des `rts` (`ro.stubs()`).
+`tests/test_carte.py` vérifie : aucun recouvrement, tout dans la RAM utile (`$0600-$9FFF` et `$C000-$DFFF`), liste
+figée des équivalences d'origine non encore portées (`chtable1-7`, `bgtable1-2`, `peelbuf1/2`, `hrtables`, `hires`,
+`unpack`, etc. : E6.4c).
 
-| Zone | Octets | Contenu |
-|---|---|---|
-| `$0400-$05FF` | 512 | variables d'origine (`$200-$3FF` de l'Apple) |
-| `$0600-$32FE` | 11 Ko | GRAFIX, TABLES, FRAMEADV, GAMEBG, CTRLSUBS |
-| `$3400-$3BC5` | 1990 | listes d'images (`imlists`) |
-| `$3E00-$47FF` | 2560 | « salle 0 » à zéro (256) puis le niveau (`blueprnt`) |
-| `$4800-$8630` | 14,4 Ko | SUBS, FRAMEDEF, SEQTABLE, CTRL, COLL, MOVER, MISC |
-| `$8700-$8BAF` | ~1,2 Ko | `redbufs`, `mobtables`, `savedgame`, `textline`, remplacements `rts` |
-| `$8C00-$9EFF` | 3,8 Ko | images et liste de la salle courante |
-| `$A000-$BFFF` | 8 Ko | écran hires |
-| `$C000-$DA4A` | 6731 | bibliothèques de l'Oric (dessin, décor, lay, loci, hal) |
-| `$DB00-$DFFF` + trous | environ 2,3 Ko | **libre : tampons de fond et images des personnages** |
+**Trois pièges trouvés en changeant la carte** (le test SURE sur 336 salles les a tous révélés) :
+1. **Les zones de données doivent rester alignées sur une page** (`blueprnt = $B700`, `imlists = $AC00`,
+   `redbufs`, `mobtables`) : le code d'origine ne manipule que l'octet haut. Les modules, eux, n'ont pas besoin
+   d'alignement (l'original place FRAMEADV en `$1290`) : ils se suivent sans trou.
+2. **`imlists` fait 2560 octets** (de `imlists` à `endimspace`), pas 1990 : le total des tableaux de dessin
+   (fond, avant-plan, essuyage, fonds, mid, objets, messages) est plus grand que fond+avant+mid. Trop petit, la liste
+   du fond perdait des entrées.
+3. **Toutes les variables d'origine de `$200-$3FF` doivent être déplacées** (`$200, $212, $300, $320, $3C0, $3F0`),
+   pas seulement trois : `BGset1` était à `$0303`, sur le VIA de l'Oric.
 
-**Ce qui n'est PAS dans la carte : TOPCTRL, AUTO, SPECIALK, SOUND, MASTER** (5,9 Ko d'original dont 4,0 Ko réels
-pour TOPCTRL, AUTO et SPECIALK). Leurs points d'entrée seront des `rts`. Pour une salle où le prince marche (E7), c'est
-suffisant : ni gardes ni touches spéciales. **Pour le jeu complet ça ne tient pas** : avec AUTO (les gardes), TOPCTRL
-(démarrage et scènes) et SPECIALK en plus, il ne reste plus rien pour les images. Il faudra alors charger des modules
-à la demande depuis la clé (AUTO seulement quand un garde est dans la salle, etc.) : décision pour plus tard.
+Carte actuelle (adresses calculées, voir `ro._ADR`) :
+
+| Zone | Contenu |
+|---|---|
+| `$0400-$05FF` | variables d'origine |
+| `$0600-$6DB6` | 13 modules à la suite : GRAFIX `$0600` … TOPCTRL `$6DC0` |
+| `$7600-$7FFF` | `imlists` (2560) |
+| `$8000-$8A00` | « salle 0 » à zéro (256), `blueprnt` (2304) à `$8100`, `redbufs` |
+| `$8C00-$8DDF` | `mobtables`, `savedgame`, `textline`, remplacements `rts` |
+| `$8DE0-$9DDF` | images de la salle courante (4096) |
+| `$9E00-$9FFF` | harnais d'essai |
+| `$A000-$BFFF` | écran hires |
+| `$C000-$DA4A` | bibliothèques de l'Oric (dessin, décor, lay, loci, hal : 6731) |
+| `$DB00-$DDFF` | liste de dessin de la salle (768) |
+| `$DE00-$DFFF` + trous | **libre : environ 1,6 Ko** |
+
+**Budget : le problème est confirmé.** Avec les 13 modules, il reste environ 1,6 Ko pour les tampons de fond sous les
+personnages et les images des poses (une pose du prince : 369 octets au plus). C'est juste pour un prince seul, **et
+sans AUTO (gardes), sans SPECIALK ni la partie scènes de TOPCTRL**. Pistes pour E6.4c : ne réserver pour les images
+de la salle que la taille réelle de la salle (1,9 Ko en moyenne) ; ne garder SUBS (2,4 Ko, surtout du démarrage de
+niveau) en mémoire qu'au démarrage ; alléger les tables de décalage ; charger AUTO à la demande.
+
+**Début de niveau d'origine (`tests/test_start.py`).** Sur les 14 niveaux, `SETINITIALS`, `initialguards`, `initCDbuf`,
+`STARTKID` et `PrepCut` du code d'origine tournent en NMOS (moins de 400 000 cycles). Le prince est à la salle, à la
+case et au sens que dit l'INFO du niveau ; niveaux 1 (chute) et 13 (course) ont un départ spécial vérifié.
 
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;

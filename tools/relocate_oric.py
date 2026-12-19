@@ -109,6 +109,12 @@ def reecrire(texte, nom):
     return texte
 
 
+def stubs():
+    """Remplacement des modules non portés (AUTO, SPECIALK, SOUND, MASTER) : des `rts` ; rend (adresse, octets).
+    Toute entrée de leurs tables de sauts (3 octets) tombe sur un `rts`."""
+    return DONNEES["stubs"], bytes([0x60]) * 0xB0
+
+
 def symboles(chemin):
     sortie = {}
     for ligne in Path(chemin).read_text().splitlines():
