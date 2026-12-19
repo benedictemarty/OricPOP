@@ -68,3 +68,14 @@ def png(ecran, chemin, zoom=3):
             for p in range(6):
                 im.putpixel((c * 6 + p, y), 255 if b & (1 << (5 - p)) else 0)
     im.resize((im.width * zoom, int(im.height * zoom * 1.04)), Image.NEAREST).save(chemin)
+
+
+def ecrire_cle(dossier, salles):
+    """Écrit POP/NNSS.BIN (images) et POP/NNSS.LST (liste de dessin) de chaque (niveau, salle) dans `dossier`."""
+    pop = Path(dossier) / "POP"
+    pop.mkdir(parents=True, exist_ok=True)
+    data = room.Data()
+    for niveau, salle in salles:
+        lst, img = liste(niveau, salle, data)
+        (pop / f"{niveau:02d}{salle:02d}.BIN").write_bytes(img)
+        (pop / f"{niveau:02d}{salle:02d}.LST").write_bytes(lst)

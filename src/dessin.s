@@ -13,7 +13,7 @@
 ; Le code se modifie lui-même (opérandes de page des tables) : il doit être en RAM.
 ; Coût mesuré : voir tests/test_dessin.py. Mémoire : tables de 3 Ko alignées sur une page.
 
-        .include "zp.s"
+; (zp.s doit avoir été inclus avant)
 
 dessiner:
         asl                 ; pages des tables du décalage S : tables + 2*S (haute), tables + 2*S + 1 (basse)

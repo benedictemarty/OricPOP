@@ -2,6 +2,7 @@
 ; décalages 0 à 5 (positions de JOBS), s'arrête après chaque dessin (étiquette `apres_blit`).
 ; Définitions fournies par -D : LARG, HAUT, IMAGE (fichier des pixels, LARG x HAUT octets).
         .cpu "6502"
+        .include "../src/zp.s"
 tache   = $F8                ; (D_LST de zp.s : inutilisé par dessin.s)
 
         * = $0500

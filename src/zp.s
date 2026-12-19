@@ -1,4 +1,4 @@
-; Page zéro commune des routines de dessin du prototype Oric.
+; Page zéro commune des routines du prototype Oric (à inclure UNE fois, avant les bibliothèques).
 D_SRC   = $F0               ; 2 octets : pixels de l'image
 D_DST   = $F2               ; 2 octets : adresse écran du coin haut gauche
 D_LARG  = $F4               ; largeur en octets (utile : celle qui reste à l'écran pour decor.s)
@@ -12,3 +12,6 @@ D_N     = $FE               ; decor.s : entrées restantes
 D_T     = $FF               ; decor.s : temporaire
 ECRAN   = $A000
 LIGNE   = 40                ; octets par ligne de l'écran hires
+L_PTR   = $E0               ; loci.s : 2 octets, destination de la copie
+L_CNT   = $E2               ; loci.s : 2 octets, octets lus
+L_FD    = $E4               ; loci.s : descripteur du fichier ouvert
