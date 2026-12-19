@@ -15,6 +15,11 @@ debut:  sei
         sta $0500,x
         inx
         bne -
+.if INITS
+        lda #LEVELNO
+        sta POP_level
+        jsr POP_SETINITIALS   ; niveau brut : état de départ calculé par le code d'origine (il modifie SCRNUM)
+.endif
         lda #SCRN
         sta POP_VisScrn
         sta POP_SCRNUM

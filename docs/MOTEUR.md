@@ -83,5 +83,23 @@ salle par la LOCI, on la dessine, on dessine deux images du prince dont une reto
 **identique octet pour octet** après l'appel, et l'écran est celui de la référence quelles que soient ces valeurs.
 Contrôle négatif : sans les points d'entrée de la HAL, la page zéro est modifiée, uniquement dans `$C0-$FF`.
 
+## E6.4a (fait) : le début de niveau d'origine (`SETINITIALS`)
+Le module `SUBS` est réadressé en `$4800` et son `SETINITIALS` d'origine tourne en 6502 NMOS. Sur les **14 niveaux**
+bruts, il produit exactement le niveau initialisé de la réplique Python de Neo6502POP (`tests/test_initials.py`) :
+portes, dalles branlantes, fioles, liens. Un seul écart de méthode, sans conséquence : l'original n'initialise que les
+salles 1 à `INFO[0]`-1 (les salles au-delà sont inatteignables, p. ex. la salle 22 du niveau 10), la réplique les
+initialise toutes ; le test vérifie que ces salles restent brutes.
+`tests/test_sure.py` enchaîne maintenant **niveau brut → SETINITIALS → GETSCRNS → SURE** et retrouve les listes de la
+référence pour les 310 salles atteignables, sans plus rien emprunter à la réplique Python.
+Piège : `SETINITIALS` utilise `SCRNUM` (il le laisse à 0) : l'appeler avant de régler la salle.
+
+**Bilan mémoire du jeu complet** (calculé, pas encore construit) : le code d'origine nécessaire à la partie fait environ
+32 Ko (17 modules : 34,5 Ko moins MASTER, SOUND et MISC réduit), à quoi s'ajoutent environ 5 Ko de données (listes de
+dessin, niveau, tampons) et 6 Ko de bibliothèques de la HAL (dont 3 Ko de tables de décalage et 1 Ko de tables de
+miroir et de masque), soit environ 43 Ko pour 47,5 Ko de RAM hors écran (`$0600-$9FFF` et `$C000-$DFFF`). Il restera
+4 Ko pour les images : une salle (au plus 4 Ko) mais pas une pose du prince en plus : **les poses se chargeront une
+à une** (le prince fait 30 Ko), c'est le sujet du chargeur de poses.
+
 ## Suite de E6
-- E6.4 : boucle `NextFrame`, clavier, prince immobile à l'écran ; SETINITIALS et le reste des modules.
+- E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
+- E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

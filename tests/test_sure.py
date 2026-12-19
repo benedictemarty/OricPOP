@@ -34,18 +34,19 @@ def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, salle, data):
+def executer(modules, niveau, salle, data, inits=False):
     sym = modules["CTRLSUBS"][2]
     d = Path(tempfile.mkdtemp(prefix="sure-"))
     lignes = [f"POP_{s} = ${sym[s]:04x}" for s in SYMBOLES if s in sym and s not in ("maxback", "maxfore", "maxmid")]
     lignes += [f"POP_{r} = ${modules[m][2][r]:04x}" for r, m in ROUTINES.items()]
+    lignes.append(f"POP_SETINITIALS = ${modules['SUBS'][2]['SETINITIALS']:04x}")
     (d / "symboles.inc").write_text("\n".join(lignes) + "\n")
     niv = d / "niveau.bin"
     # niveau après SETINITIALS (portes, dalles, fioles) : la routine d'origine est dans SUBS, pas encore portée ;
     # on utilise la même fonction que Neo6502POP (réplique Python de la règle d'origine)
-    niv.write_bytes(rb.initialised_level(niveau))
+    niv.write_bytes(__import__("popdata").LEVELS_DIR.joinpath(f"LEVEL{niveau}").read_bytes() if inits else rb.initialised_level(niveau))
     binf, lab = ph.assembler(ROOT / "tests/sure_test.s",
-                             [f"LEVELNO={niveau}", f"SCRN={salle}", f"BGSET={data.bgset1[niveau]}"], include=d)
+                             [f"LEVELNO={niveau}", f"SCRN={salle}", f"BGSET={data.bgset1[niveau]}", f"INITS={int(inits)}"], include=d)
     e = ph.Emu(tempfile.mkdtemp(prefix="usb-"))
     try:
         zero = d / "zero.bin"                       # RAM à zéro comme dans l'émulateur Neo (celle de l'Oric démarre
@@ -100,3 +101,21 @@ def test_toutes_les_salles(modules):
                     or res["mid"] != [(e.image, e.x, e.y, e.op, e.offset) for e in ref.mid]):
                 fautes.append((niveau, salle))
     assert fautes == []
+
+
+def test_chaine_complete_avec_setinitials_d_origine(modules):
+    """Niveau BRUT + SETINITIALS d'origine + GETSCRNS + SURE : listes identiques à la référence pour les salles
+    atteignables (1 à INFO[0]-1) des 14 niveaux, sans la réplique Python de l'état de départ."""
+    data = room.Data()
+    fautes, vues = [], 0
+    for niveau in range(1, 15):
+        n = lvlmod.load(niveau).raw[lvlmod.OFF_INFO]
+        for salle in range(1, n):
+            res, _ = executer(modules, niveau, salle, data, inits=True)
+            ref = room.build_lists(niveau, salle, data)
+            vues += 1
+            if (res["back"] != [(e.image, e.x, e.y, e.op) for e in ref.back]
+                    or res["fore"] != [(e.image, e.x, e.y, e.op) for e in ref.fore]
+                    or res["mid"] != [(e.image, e.x, e.y, e.op, e.offset) for e in ref.mid]):
+                fautes.append((niveau, salle))
+    assert fautes == [] and vues > 250

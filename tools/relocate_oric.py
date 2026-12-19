@@ -29,6 +29,7 @@ MODULES = {
     "FRAMEADV": ("frameadv", 0x1500),
     "GAMEBG":   ("gamebg",   0x2300),
     "CTRLSUBS": ("ctrlsubs", 0x2A00),
+    "SUBS":     ("subs",     0x4800),
 }
 # zones de données (sans code) : équivalence -> adresse
 DONNEES = {"imlists": 0x3400, "blueprnt": 0x3F00}   # 256 octets à zéro avant le niveau : le code d'origine lit la « salle 0 »
