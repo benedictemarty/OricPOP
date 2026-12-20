@@ -47,7 +47,7 @@ class Emu:
         return l
 
     def overlay(self):
-        """Overlay Microdisc : RAM en $C000-$DFFF (sans cela, un chargement dans cette zone est perdu)."""
+        """Overlay Microdisc : RAM en $C000-$FFEF (sans cela, un chargement dans cette zone est perdu)."""
         self.cmd("write 314 80")
 
     def cycles(self):

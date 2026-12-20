@@ -31,13 +31,10 @@ peel_init:
         sta peel_free+1
         rts
 
-; Sauvegarde le fond sous l'image décrite par LY_*. Perd A, X, Y.
-peel_save:
-        lda peel_n
-        cmp #PEEL_MAX
-        bcc +
-        rts
-+       ; --- lignes : bot = min(YCO + 1, CD) ; top = max(YCO + 1 - hauteur, CU, 0)
+; Rectangle des octets d'écran que `lay` peut modifier avec les paramètres LY_* : colonnes [pl_xl, pl_xr), lignes
+; [pl_top, pl_bot), D_LARG et D_HAUT. Sortie : C = 1 si le rectangle n'est pas vide. Perd A.
+peel_rect:
+        ; --- lignes : bot = min(YCO + 1, CD) ; top = max(YCO + 1 - hauteur, CU, 0)
         lda LY_Y
         clc
         adc #1
@@ -61,7 +58,8 @@ peel_save:
         cmp pl_top
         beq ps_a
         bcs ps_b
-ps_a:   rts
+ps_a:   clc
+        rts
 ps_b:
         ; --- colonnes : xl = max(bord gauche, CL), xr = min(bord gauche + largeur + 1, CR)
         lda LY_OP
@@ -92,9 +90,10 @@ ps_xr:  cmp LY_CR
         lda pl_xr
         cmp pl_xl
         beq ps_c
-        bcs ps_d
-ps_c:   rts
-ps_d:
+        bcs pr_ok
+ps_c:   clc
+        rts
+pr_ok:
         ; --- place disponible : (xr - xl) x (bot - top) octets
         lda pl_xr
         sec
@@ -104,6 +103,19 @@ ps_d:
         sec
         sbc pl_top
         sta D_HAUT
+        sec
+        rts
+
+; Sauvegarde le fond sous l'image décrite par LY_*. Perd A, X, Y.
+peel_save:
+        lda peel_n
+        cmp #PEEL_MAX
+        bcc +
+        rts
++       jsr peel_rect
+        bcs ps_d
+        rts
+ps_d:
         lda #0                  ; D_SRC = largeur x hauteur (produit 16 bits)
         sta D_SRC
         sta D_SRC+1

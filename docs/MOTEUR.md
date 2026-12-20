@@ -157,7 +157,7 @@ Trois points appris :
   tirée était absente et ignorée. Une salle peut avoir jusqu'à 48 images : **le décalage d'en-tête sur un octet de
   `salle` était trop petit**, `decor.s` utilise maintenant un pointeur `D_HDR` de 16 bits.
 - **L'overlay se règle avant le chargement** : `load-mem` vers `$C000-$DFFF` est perdu tant que `$0314` n'a pas reçu `$80`
-  (méthode `Emu.overlay()`, commande `write 314 80`). La HAL en `$C000` suppose cet overlay (RAM de `$C000` à `$DFFF`).
+  (méthode `Emu.overlay()`, commande `write 314 80`). La HAL en `$C000` suppose cet overlay (RAM de `$C000` à `$FFEF`, vérifié par du code exécuté en `$E000`, `$E800`, `$F000`, `$F800`, `$FFEF`).
 - Le flux d'un écran complet coûte 500 000 cycles : c'est le dessin d'un changement de salle, pas d'une trame.
 
 ## E6.4c-2 (fait) : le prince à l'écran, par le code d'origine
@@ -286,3 +286,9 @@ ferme donne un écran incrémental différent du redessin complet ; à traiter a
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).
+
+## E8-1 : carte mémoire élargie à `$FFEF`
+
+Avec l'overlay (`$0314 = $80`), Phosphoric expose de la RAM de `$C000` à `$FFEF` (essai : écriture puis relecture par le CPU en six adresses).
+Les bibliothèques gardent `$C000-$DFFF` (8 Ko) ; au-dessus : liste mid précédente `$E008`, tampon d'image `$E040`, fonds sauvegardés
+`$E200-$E7FF` (1536 octets). `$FFF0-$FFFF` (vecteurs) n'est pas utilisé.

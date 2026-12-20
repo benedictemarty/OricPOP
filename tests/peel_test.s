@@ -14,7 +14,7 @@ POP_JSTKY = $66
 POP_btn = $67
 POP_clrSEL = $68
 POP_clrDESEL = $69
-PEEL_FIN = $E000
+PEEL_FIN = $E800
 PREV_BASE = $9F50
 ROOM_IMG = $8E50
 
@@ -28,7 +28,7 @@ ROOM_IMG = $8E50
         .include "../src/peel.s"
         .include "../src/drawall.s"
 
-        * = $D900
+        * = $EA00
 debut:  sei
         cld
         ldx #$FF

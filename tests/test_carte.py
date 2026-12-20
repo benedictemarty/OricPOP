@@ -12,7 +12,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import relocate_oric as ro  # noqa: E402
 
-RAM = [(0x0600, 0xA000), (0xC000, 0xE000)]
+RAM = [(0x0600, 0xA000), (0xC000, 0xFFF0)]
 # équivalences d'origine sans équivalent sur l'Oric à ce stade (E6.4c les traite : images de personnages,
 # tampons de fond, tables Apple de l'écran) ; si cette liste change, le test échoue et force à le dire
 NON_PORTEES = {"chtable1", "chtable2", "chtable3", "chtable4", "chtable5", "chtable6", "chtable7", "bgtable1",
