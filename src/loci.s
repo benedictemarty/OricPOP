@@ -24,31 +24,10 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
-IMG_BUF      = $D980        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF      = $DA00        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
-        pha                 ; niveau
-        txa
-        pha                 ; salle
-        ldx #14             ; gabarit du nom : 1:/POP/NNSS.BIN
-        stx l_len
--       lda gab_salle,x
-        sta l_nom,x
-        dex
-        bpl -
-        pla
-        jsr chiffres        ; salle : dizaines en X, unités en A
-        sta l_nom+10
-        stx l_nom+9
-        pla
-        jsr chiffres
-        sta l_nom+8
-        stx l_nom+7
-        ldx #2              ; extension BIN
--       lda ext_bin,x
-        sta l_nom+12,x
-        dex
-        bpl -
+        jsr nom_salle
         lda #<BUF_IMG
         sta L_PTR
         lda #>BUF_IMG
@@ -76,6 +55,32 @@ charger_salle:
         sta D_LST+1
         clc
 l_fin:  rts
+
+; Écrit le nom 1:/POP/NNSS.BIN dans l_nom : A = niveau, X = salle.
+nom_salle:
+        pha                 ; niveau
+        txa
+        pha                 ; salle
+        ldx #14             ; gabarit du nom : 1:/POP/NNSS.BIN
+        stx l_len
+-       lda gab_salle,x
+        sta l_nom,x
+        dex
+        bpl -
+        pla
+        jsr chiffres        ; salle : dizaines en X, unités en A
+        sta l_nom+10
+        stx l_nom+9
+        pla
+        jsr chiffres
+        sta l_nom+8
+        stx l_nom+7
+        ldx #2              ; extension BIN
+-       lda ext_bin,x
+        sta l_nom+12,x
+        dex
+        bpl -
+        rts
 
 ; `charger_image` : A = table de personnage (0 à 6), X = image (1 à 255) ; lit POP/Cn/NNN.IMG dans IMG_BUF
 ; (largeur, hauteur, puis les pixels). Sortie : carry = 1 et A = errno si le fichier manque.

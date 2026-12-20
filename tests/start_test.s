@@ -13,6 +13,7 @@ PREV_BASE = PREVBASE
         .include "../src/dessin.s"
         .include "../src/lay.s"
         .include "../src/loci.s"
+        .include "../src/changesalle.s"
         .include "../src/decor.s"
         .include "../src/peel.s"
         .include "../src/drawall.s"
@@ -90,6 +91,8 @@ debut:  sei
         #zero POP_VisScrn
         jsr POP_PrepCut
         .if DRAW
+        lda POP_VisScrn
+        sta oric_salle             ; salle dont les images sont chargées (par le script de test)
         lda #<PEELBASE             ; tampon des fonds sauvegardés : juste après le fichier d'images de la salle
         sta peel_base
         lda #>PEELBASE
@@ -139,6 +142,7 @@ of_sans:
 fin:    jmp fin
 nframes: .byte 0
         .if FRAMES
+redo_salle: jsr POP_PrepCut        ; le prince change de salle : cutscrn -> VisScrn, voisines (GETSCRNS)
 redo:   jsr oric_redessin
 fin2:   jmp fin2
         .endif

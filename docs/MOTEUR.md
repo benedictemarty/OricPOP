@@ -250,6 +250,15 @@ complète (composer le rectangle hors écran puis le recopier) demande ~1,2 Ko d
   `$C000-$D93B` bibliothèques (6 460 octets), `$D980` `IMG_BUF` (384), `$DB00-$DFFF` fonds sauvegardés (1 280 octets),
   `$9F50` liste mid précédente (100 octets).
 
+## E7-3 (fait) : changement de salle
+`oric_redessin` compare `VisScrn` à `oric_salle` (salle dont les images sont en mémoire) : si elles diffèrent, `charger_decor`
+(`src/changesalle.s`) lit `POP/NNSS.BIN` par la LOCI directement dans `ROOM_IMG`, puis le décor est redessiné. La routine
+conserve `$E0-$E4` (variables du code d'origine). Test : niveau 1, salle 1 -> 2 (`PrepCut` comme dans le jeu, pour les salles
+voisines) : la zone d'images contient `0102.BIN` et l'écran est le décor de la salle 2 (oracle : les listes d'origine).
+Mémoire : `$C000-$D982` bibliothèques (6 531 octets), `IMG_BUF` `$DA00`, fonds sauvegardés `$DB80-$DFFF` (1 152 octets).
+`make run_oric` écrit sur la clé de test les 24 salles du niveau. Reste : l'écran n'est pas effacé avant le rechargement
+(le chargement dure environ 0,1 s, le temps d'une lecture de 4 Ko), le chargement n'est pas masqué.
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

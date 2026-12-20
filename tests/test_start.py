@@ -62,11 +62,20 @@ def cle_personnages():
     return cle
 
 
+def cle_salles(niveau, salles):
+    """La clé de test, avec POP/NNSS.BIN des salles demandées (créés au besoin)."""
+    cle = cle_personnages()
+    manque = [(niveau, k) for k in salles if not (cle / f"POP/{niveau:02d}{k:02d}.BIN").exists()]
+    if manque:
+        so.ecrire_cle(cle, manque)
+    return cle
+
+
 def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0):
+def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0, salle_apres=0):
     d = Path(tempfile.mkdtemp(prefix="start-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
     brut = d / "brut.bin"
@@ -78,7 +87,7 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
-    e = ph.Emu(cle_personnages() if dessin else tempfile.mkdtemp(prefix="usb-"))
+    e = ph.Emu(cle_salles(niveau, [salle_apres] if salle_apres else []) if dessin else tempfile.mkdtemp(prefix="usb-"))
     try:
         e.overlay()
         e.cmd(f"load-mem {d / 'zero.bin'} 400")
@@ -96,16 +105,20 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
         e.cmd(f"set PC {lab['debut']:X}")
         e.cmd(f"break {lab['fin']:X}")
         listes = {}
-        if dessin:        # les listes bg et fg sont vidées par le second ZEROLSTS : on les lit après le décor
-            ident = re.search(r"id=(\d+)", e.cmd(f"break {lab['deco']:X}")).group(1)
+        def lire_listes(point):    # les listes bg et fg sont vidées par le second ZEROLSTS : on les lit après le décor
+            ident = re.search(r"id=(\d+)", e.cmd(f"break {point:X}")).group(1)
             e.cmd("continue")
             e.attendre("EVT stopped")
+            res = {}
             for g in ("bg", "fg"):
                 col = {c: symbole(modules, g + c) for c in ("X", "Y", "IMG", "OP")}
                 n = lire(e, col["X"], 1)[0]
                 v = {c: lire(e, a + 1, n) for c, a in col.items()}
-                listes[g] = [(v["IMG"][k] >> 7, v["IMG"][k] & 0x7F, v["X"][k], v["Y"][k], v["OP"][k]) for k in range(n)]
+                res[g] = [(v["IMG"][k] >> 7, v["IMG"][k] & 0x7F, v["X"][k], v["Y"][k], v["OP"][k]) for k in range(n)]
             e.cmd(f"unbreak {ident}")
+            return res
+        if dessin:
+            listes = lire_listes(lab["deco"])
         e.cmd("continue")
         stop = e.attendre("EVT stopped")
         cycles = int(re.search(r"cycles=(\d+)", stop).group(1))
@@ -120,9 +133,14 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
                        if bg["IMG"][k] & 0x7F in set(range(0x52, 0x57)) | set(range(0x61, 0x65))]
             etat = {n: lire(e, symbole(modules, n), 1)[0] for n in LECTURES}
             e.cmd(f"break {lab['fin2']:X}")
-            e.cmd(f"set PC {lab['redo']:X}")
+            if salle_apres:      # le prince change de salle : l'écran est redessiné avec les images de la nouvelle salle
+                e.cmd(f"write {symbole(modules, 'cutscrn'):X} {salle_apres:X}")
+            e.cmd(f"set PC {lab['redo_salle' if salle_apres else 'redo']:X}")
+            if salle_apres:
+                globals()["DERNIER_LISTES"] = lire_listes(lab["of_fast"])
             e.cmd("continue")
             e.attendre("EVT stopped")
+            globals()["DERNIER_IMAGES"] = lire(e, ro.ROOM_IMG, 0x1000) + lire(e, ro.ROOM_IMG + 0x1000, ro.ROOM_IMG_TAILLE - 0x1000)
             return apres, lec(), etat, cycles, flammes
         sym = {n: symbole(modules, n) for n in LECTURES}
         if dessin:
@@ -250,3 +268,20 @@ def test_cadence_douze_images_par_seconde(modules):
     _, _, _, d50, _ = executer(modules, 1, data, dessin=True, trames=50, cadence=1, touche=(7, 0x10, 1))
     # niveau 1, le prince court : l'image dépasse 83 332 cycles, on ne la rattrape pas (jamais plus vite que 12 images/s)
     assert 83332 - 400 < (d50 - d20) / 30 < 120000, (d50 - d20) / 30
+
+
+def test_changement_de_salle_recharge_les_images(modules):
+    """Niveau 1 : le prince est dans la salle 1 ; on la déclare changée en 2 : le redessin charge POP/0102.BIN dans
+    la zone d'images (la clé de test) et l'écran est le décor de la salle 2 (flammes de torche exceptées)."""
+    data = room.Data()
+    _, ecran, _, _, _ = executer(modules, 1, data, dessin=True, trames=1, salle_apres=2)
+    fichier = io.fichier_salle(1, 2, data)
+    assert globals()["DERNIER_IMAGES"][:len(fichier)] == fichier
+    # les listes d'origine (SURE) servent d'oracle : les motifs des murs et les flammes varient d'une partie à l'autre
+    attendu = so.rendre(globals()["DERNIER_LISTES"]["bg"], io.lire_fichier(fichier))
+    attendu = so.rendre(globals()["DERNIER_LISTES"]["fg"], io.lire_fichier(fichier), attendu)
+    attendu = attendu if isinstance(attendu, (bytes, bytearray)) else bytes(b for l in attendu for b in l)
+    flammes = [(x, y) for t, i, x, y, _ in globals()["DERNIER_LISTES"]["bg"] if i in set(range(0x52, 0x57)) | set(range(0x61, 0x65))]
+    diff = [k for k in range(len(attendu)) if ecran[k] != attendu[k]
+            and not any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)]
+    assert not diff, diff[:20]

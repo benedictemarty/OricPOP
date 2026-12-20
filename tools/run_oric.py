@@ -37,7 +37,7 @@ def lancer(niveau, capture=None):
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
     extra = ["--screenshot-at", f"6000000:{capture}"] if capture else []
-    e = ph.Emu(ts.cle_personnages(), fenetre=not capture, extra=extra)
+    e = ph.Emu(ts.cle_salles(niveau, range(1, 25)), fenetre=not capture, extra=extra)   # toutes les salles du niveau (changements de salle)
     e.overlay()
     e.cmd(f"load-mem {d / 'zero.bin'} 400")
     for nom, (adr, _, _) in modules.items():

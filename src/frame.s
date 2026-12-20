@@ -1,8 +1,8 @@
 ; E6.4d : une image du jeu, à l'Oric. Reprend `NextFrame` d'origine (comme le portage Neo6502) sans gardes, sons
 ; ni messages : logique du prince (code d'origine, en NMOS), puis dessin par `oric_drawall`.
 ; Définitions attendues : LIRE_TOUCHES (routine de lecture des touches, entree.s), les symboles d'origine POP_*, oric_drawall (drawall.s).
-; Limite de cette étape : le fichier d'images de la salle n'est pas rechargé quand le prince change de salle
-; (le décor est redessiné, mais avec les images de la salle déjà chargée).
+; Changement de salle (E7-3) : `oric_redessin` recharge les images de la salle (charger_decor) ; oric_salle = salle en mémoire
+; (le code qui lance le jeu doit l'initialiser avec la salle chargée).
 ; Perd tout.
 
 oric_frame:
@@ -66,6 +66,13 @@ of_r:   lda POP_redrawflg           ; redessin forcé (écran retourné)
         dec POP_redrawflg
 oric_redessin:                      ; décor complet, puis personnages (sans la logique)
 of_bg:  lda POP_VisScrn
+        cmp oric_salle              ; autre salle que celle des images en mémoire : on charge POP/NNSS.BIN
+        beq of_ok
+        sta oric_salle
+        tax
+        lda POP_level
+        jsr charger_decor
+of_ok:  lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_ZEROLSTS
         jsr POP_SURE
@@ -79,3 +86,4 @@ of_fast:
         jsr POP_addchars
         jsr POP_fast
         jmp oric_drawall            ; liste mid seule : le décor reste à l'écran
+oric_salle: .byte 0                 ; salle dont les images sont en ROOM_IMG
