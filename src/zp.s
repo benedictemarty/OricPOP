@@ -51,4 +51,5 @@ LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
 
 SLOTS   = $FA00             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)
+DIMC    = $FF80             ; antémémoire des dimensions d'images : 16 entrées de 4 octets (image, table, largeur, hauteur) (hooks.s)
 WBUF    = SLOTS + 3 * $160  ; tampon de composition hors écran des rectangles essuyés (352 octets) : le 4e emplacement d'image (oda_wcomp l'oublie après usage)

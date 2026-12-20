@@ -375,3 +375,10 @@ Mesure : le jeu avec un garde coûte ~128 000 cycles par image (12 images/s dema
 le jeu va moins vite que l'original mais à un rythme régulier tant que l'image tient dans 125 000 cycles. Les images plus longues ne sont pas rattrapées.
 T2 ne compte que 16 bits : `oric_tick` (appelée à chaque bande de `cmp_frame`) compte ses passages par 0, ce qui permet de mesurer correctement
 des images de plus de 131 000 cycles (avant : une attente parasite). Test : `test_cadence_huit_images_par_seconde`.
+
+### E9-7 : antémémoire des dimensions d'images
+
+Le profil (points d'arrêt sur `charger_image`) a montré que le code d'origine demande les dimensions d'une image (`DIMCHAR` -> `oric_dimchar`) 3 fois par image,
+et que chaque demande ouvrait, lisait et fermait le fichier sur la clé (prince, garde, prince). `oric_dimchar` consulte maintenant une antémémoire de 16 entrées
+(`DIMC`, `$FF80`, 4 octets : image, table, largeur, hauteur ; indice = (5 x table + image) & 15), vidée par `cm_inval` à chaque redessin de salle.
+Mesure (garde dans la salle, prince qui court) : période médiane 127 900 -> 117 300 cycles. Tampon d'image déplacé à `$E68C` (372 octets).

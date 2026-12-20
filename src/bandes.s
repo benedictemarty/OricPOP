@@ -557,6 +557,10 @@ cf_t:   stx cm_j
 cm_inval:
         lda #0
         sta cm_pv
+        ldx #63                     ; antémémoire des dimensions (hooks.s)
+-       sta DIMC,x
+        dex
+        bpl -
         ldx #ME - 1
         lda #0
 -       sta sl_img,x
