@@ -31,13 +31,13 @@ _a = BASE
 for _n, _t in LISTES.items():
     ADR[_n] = _a
     _a += 64
-PEELBASE = 0xE800      # le harnais de ce test occupe $F000-$F0FF (dans le jeu : ro.PEEL_BASE)
+PEELBASE = 0xE840      # le harnais de ce test occupe $F040-$F13F (dans le jeu : ro.PEEL_BASE)
 SH = [0, 1, 2, 3, 3, 4, 5]
 
 
 def cle():
     c = ROOT / "build/oric/cle"
-    if not (c / "POP/C0/001.IMG").exists():
+    if not (c / "POP/D0/001.IMG").exists():
         io.ecrire_personnages(c / "POP")
     return c
 

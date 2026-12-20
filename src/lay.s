@@ -2,7 +2,7 @@
 ; Dessine à la colonne LY_X avec un décalage LY_SH de 0 à 5 pixels, par tables, comme src/dessin.s, et gère
 ; ce que les personnages exigent : modes ET, OU, STA, MASQUE, image retournée, découpe de l'écran.
 ;
-; Entrée (voir zp.s) : LY_IMG, LY_LARG, LY_HAUT, LY_X, LY_Y (ligne du bas), LY_SH, LY_OP (bit 7 : retournée),
+; Entrée (voir zp.s) : LY_IMG, LY_LARG, LY_HAUT, LY_X, LY_Y (ligne du bas), LY_SH, LY_OP (bit 7 : retournée ; bit 6 : l'image est déjà la variante retournée),
 ;                      LY_CL, LY_CR (colonnes [CL, CR)), LY_CU, LY_CD (lignes [CU, CD)).
 ; Sémantique par octet d'écran S, octet décalé V (6 pixels + bit 6), zone couverte A (les pixels que l'image
 ; occupe : tout l'octet au milieu, partie décalée aux deux bouts) :
@@ -13,7 +13,7 @@
 
 lay:
         lda LY_OP           ; routine du mode
-        and #$7F
+        and #$3F
         tax
         lda lay_cl,x
         sta lay_jc+1
@@ -150,9 +150,12 @@ lay_lig:
         sta LY_SRC
         lda LY_ROW+1
         sta LY_SRC+1
-        bit LY_OP
-        bpl lay_ok
-        ldy LY_LARG         ; tampon : octets en ordre inverse, bits inversés
+        lda LY_OP           ; bit 7 sans bit 6 : image à retourner ici (avec le bit 6 : variante retournée lue sur la clé)
+        and #$C0
+        cmp #$80
+        beq lay_rv
+        jmp lay_ok
+lay_rv: ldy LY_LARG         ; tampon : octets en ordre inverse, bits inversés
         ldx #0
 lay_rev: dey
         lda (LY_ROW),y

@@ -382,3 +382,11 @@ Le profil (points d'arrêt sur `charger_image`) a montré que le code d'origine 
 et que chaque demande ouvrait, lisait et fermait le fichier sur la clé (prince, garde, prince). `oric_dimchar` consulte maintenant une antémémoire de 16 entrées
 (`DIMC`, `$FF80`, 4 octets : image, table, largeur, hauteur ; indice = (5 x table + image) & 15), vidée par `cm_inval` à chaque redessin de salle.
 Mesure (garde dans la salle, prince qui court) : période médiane 127 900 -> 117 300 cycles. Tampon d'image déplacé à `$E68C` (372 octets).
+
+### E9-8 : images retournées pré-calculées
+
+`lay` retournait chaque ligne d'une image tournée vers la gauche (table `revtab`, ~6 500 cycles par trame avec un garde). L'outil écrit maintenant la variante
+retournée de chaque image (`POP/Dn/NNN.IMG`, lignes lues de droite à gauche, bits inversés comme `revtab`). `charger_image` lit `POP/Dn` quand le bit 7 de la table est levé ;
+l'emplacement d'image de `bandes.s` est repéré par (table + bit 7, image) ; `LY_OP` bit 6 dit à `lay` que l'image est déjà retournée. La voie ordinaire
+(`oda_cmp` = 0) garde le retournement par `lay`. Mesure : période médiane 117 300 -> 113 600 cycles.
+Carte : tampon d'image `$E6B0`, peel `$E840-$F03F`, `AUTO` `$F040-$F9FF`, `SLOTS` `$FA10`, `DIMC` `$FF90`.

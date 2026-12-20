@@ -24,7 +24,7 @@ LY_HAUT = $C3
 LY_X    = $C4               ; XCO : colonne écran (octets) du bord gauche ; avec miroir : du bord droit
 LY_Y    = $C5               ; YCO : ligne du BAS de l'image
 LY_SH   = $C6               ; décalage en pixels Oric, 0 à 5
-LY_OP   = $C7               ; mode (0 ET, 1 OU, 2 STA, 4 MASQUE) ; bit 7 : image retournée
+LY_OP   = $C7               ; mode (0 ET, 1 OU, 2 STA, 4 MASQUE) ; bit 7 : image retournée ; bit 6 : image déjà retournée (POP/Dn)
 LY_CL   = $C8               ; découpe : colonnes [CL, CR) et lignes [CU, CD) de l'écran
 LY_CR   = $C9
 LY_CU   = $CA
@@ -50,6 +50,6 @@ LY_KB   = $E9               ; fin exclue de la boucle rapide
 LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
 
-SLOTS   = $FA00             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)
-DIMC    = $FF80             ; antémémoire des dimensions d'images : 16 entrées de 4 octets (image, table, largeur, hauteur) (hooks.s)
+SLOTS   = $FA10             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)
+DIMC    = $FF90             ; antémémoire des dimensions d'images : 16 entrées de 4 octets (image, table, largeur, hauteur) (hooks.s)
 WBUF    = SLOTS + 3 * $160  ; tampon de composition hors écran des rectangles essuyés (352 octets) : le 4e emplacement d'image (oda_wcomp l'oublie après usage)

@@ -69,16 +69,21 @@ cm_mul: stx cm_t
         sta cm_a
         rts
 cm_t:   .byte 0
+cs_tab: .byte 0
 
 ; Image oda_ei de la table oda_tab dans l'emplacement cm_k (relue seulement si elle n'y est pas) ; LY_IMG, LY_LARG, LY_HAUT réglés.
 ; Sortie : C = 1 si l'image est illisible.
 cm_slot:
+        lda oda_eo                  ; clé de l'image : table, avec le bit 7 si elle est retournée (variante POP/Dn)
+        and #$80
+        ora oda_tab
+        sta cs_tab
         ldx cm_k
         lda oda_ei
         and #$7F
         cmp sl_img,x
         bne cs_l
-        lda oda_tab
+        lda cs_tab
         cmp sl_tab,x
         beq cs_ok
 cs_l:   lda #1
@@ -90,7 +95,7 @@ cs_l:   lda #1
         lda oda_ei
         and #$7F
         tax
-        lda oda_tab
+        lda cs_tab
         jsr charger_image
         lda #<IMG_BUF               ; (ne change pas la retenue)
         sta ci_dst
@@ -101,7 +106,7 @@ cs_l:   lda #1
         lda oda_ei
         and #$7F
         sta sl_img,x
-        lda oda_tab
+        lda cs_tab
         sta sl_tab,x
 cs_ok:  lda sl_lo,x
         sta LY_IMG

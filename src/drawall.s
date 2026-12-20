@@ -493,7 +493,12 @@ om_param:
         lda oda_eo
         and #$80
         ora D_T
-        sta LY_OP
+        ldx oda_cmp                 ; redessin par bandes : l'image lue est déjà retournée (bit 6 : lay ne la retourne plus)
+        beq +
+        cmp #$80
+        bcc +
+        ora #$40
++       sta LY_OP
         lda oda_cl
         sta LY_CL
         lda oda_cr

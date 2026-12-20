@@ -206,19 +206,34 @@ def ecrire_garde(dossier, niveau):
     jeu = CHSET_NIVEAU[niveau]
     sous = Path(dossier) / "C3"
     sous.mkdir(parents=True, exist_ok=True)
-    for f in sous.glob("*.IMG"):
+    ret = Path(dossier) / "D3"
+    ret.mkdir(parents=True, exist_ok=True)
+    for f in [*sous.glob("*.IMG"), *ret.glob("*.IMG")]:
         f.unlink()
     if jeu >= len(CHSETS_GARDE):
         return 0
     images = imgtab.load(CHSETS_GARDE[jeu])
     for img in images:
         (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
+        (ret / f"{img.index:03d}.IMG").write_bytes(fichier_image_retournee(img))
     return len(images)
 
 
 def fichier_image(img, methode="seuil"):
     """Fichier d'une image de personnage (POP/Cn/NNN.IMG) : largeur, hauteur, puis les pixels (lignes de haut en bas)."""
     return bytes([img.width, img.height]) + vers_octets(reduire(img, methode))
+
+
+def fichier_image_retournee(img, methode="seuil"):
+    """Variante retournée (POP/Dn/NNN.IMG) : chaque ligne lue de droite à gauche, bits des 6 pixels inversés (comme revtab de lay.s)."""
+    brut = vers_octets(reduire(img, methode))
+    larg = img.width
+    inv = [0x40 | sum(((b >> k) & 1) << (5 - k) for k in range(6)) for b in range(128)]
+    out = bytearray()
+    for r in range(img.height):
+        ligne = brut[r * larg:(r + 1) * larg]
+        out += bytes(inv[b] for b in reversed(ligne))
+    return bytes([img.width, img.height]) + bytes(out)
 
 
 def ecrire_personnages(dossier):
@@ -229,6 +244,9 @@ def ecrire_personnages(dossier):
         sous.mkdir(parents=True, exist_ok=True)
         for img in imgtab.load(nom):
             (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
+            retourne = Path(dossier) / f"D{table}"
+            retourne.mkdir(parents=True, exist_ok=True)
+            (retourne / f"{img.index:03d}.IMG").write_bytes(fichier_image_retournee(img))
             n += 1
     return n
 
