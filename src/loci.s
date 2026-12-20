@@ -24,7 +24,7 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
-IMG_BUF      = $E640        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF      = $E680        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
         jsr nom_salle
@@ -128,6 +128,19 @@ chiffres:
 +       adc #'0'            ; la retenue est à 0 (bcc pris)
         rts
 
+l_err2: lda L_FD            ; lecture échouée : fermer, puis signaler
+        sta MIA_A
+        lda MIA_ERRNO
+        pha
+        lda #OP_CLOSE
+        jsr l_op
+        pla
+        sec
+        rts
+l_err:  lda MIA_ERRNO
+        sec
+        rts
+
 ; Lit le fichier l_nom dans la RAM à partir de L_PTR. Carry = 1 si erreur (A = errno).
 charger:
         ldx l_len           ; la pile de la LOCI reçoit le nom à l'envers
@@ -166,43 +179,71 @@ charger:
         lda #0
         sta MIA_ADDR0
         sta MIA_ADDR0+1
-        ldx L_CNT+1
+        lda L_CNT+1                 ; pages entières : groupes de 4 octets, adresses patchées (12 cycles par octet au lieu de 18)
+        sta L_PG
         beq l_reste
-        ldy #0
--       lda MIA_RW0
-        sta (L_PTR),y
-        iny
-        bne -
+-       jsr lr_patch
+        lda #64
+        jsr lr_go
         inc L_PTR+1
-        dex
+        dec L_PG
         bne -
 l_reste:
-        ldy #0
-        cpy L_CNT
+        jsr lr_patch                ; reste : groupes de 4 puis octets isolés
+        lda L_CNT
+        lsr
+        lsr
+        beq lr_t
+        jsr lr_go
+lr_t:   lda L_CNT
+        and #3
         beq l_ok
+        tax
 -       lda MIA_RW0
-        sta (L_PTR),y
+lr_e:   sta $FFFF,y
         iny
-        cpy L_CNT
+        dex
         bne -
+        jmp l_ok
 l_ok:   clc
         rts
-l_err2: lda L_FD            ; lecture échouée : fermer, puis signaler
-        sta MIA_A
-        lda MIA_ERRNO
-        pha
-        lda #OP_CLOSE
-        jsr l_op
-        pla
-        sec
-        rts
-l_err:  lda MIA_ERRNO
-        sec
-        rts
-
 l_op:   sta MIA_OP
         jmp MIA_SPIN        ; retour : A, X
 
+; lr_patch : opérandes patchés sur L_PTR, Y = 0 ; lr_go : A groupes de 4 octets de RW0 vers L_PTR + Y (Y avance)
+lr_patch:
+        lda L_PTR
+        sta lr_a+1
+        sta lr_b+1
+        sta lr_c+1
+        sta lr_d+1
+        sta lr_e+1
+        lda L_PTR+1
+        sta lr_a+2
+        sta lr_b+2
+        sta lr_c+2
+        sta lr_d+2
+        sta lr_e+2
+        ldy #0
+        rts
+lr_go:  sta L_GR
+lr_g:   lda MIA_RW0
+lr_a:   sta $FFFF,y
+        iny
+        lda MIA_RW0
+lr_b:   sta $FFFF,y
+        iny
+        lda MIA_RW0
+lr_c:   sta $FFFF,y
+        iny
+        lda MIA_RW0
+lr_d:   sta $FFFF,y
+        iny
+        dec L_GR
+        bne lr_g
+        rts
+L_PG:   .byte 0
+L_GR:   .byte 0
 l_nom:  .fill 17            ; nom du fichier en cours de lecture (au plus 17 caractères)
 l_len:  .byte 0             ; longueur du nom moins 1
 gab_salle: .text "1:/POP/NNSS.BIN"

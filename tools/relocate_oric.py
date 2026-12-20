@@ -24,7 +24,7 @@ SORTIE = RACINE / "build/oric/asm"
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
-IMG_BUF = 0xE640       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+IMG_BUF = 0xE680       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
 PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
 PEEL_BASE = 0xE800     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
 PEEL_FIN = 0xF000

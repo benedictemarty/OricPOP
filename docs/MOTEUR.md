@@ -365,3 +365,6 @@ Postes principaux du code Oric : lecture des images sur la clé (`l_reste`, `cha
 `lay` et ses boucles (~25 000), multiplications par additions répétées (`cm_mul`, ~9 000).
 Faits : multiplication 8 x 8 par décalages ; copie des fonds en comptant à rebours avec opérandes patchés (14 cycles/octet au lieu de 19).
 Mesure : période médiane 136 000 -> 130 700 cycles. Reste à voir : lecture des images (boucle de 18 cycles/octet), sauvegarde des fonds, `lay`.
+
+Lecture des images : la copie XRAM -> RAM se fait par groupes de 4 octets avec opérandes patchés (12 cycles par octet au lieu de 18) ;
+période médiane 130 700 -> 127 900 cycles. Carte : tampon d'image `$E680-$E7FF`, liste précédente `$E648`.
