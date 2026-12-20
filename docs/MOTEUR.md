@@ -239,7 +239,7 @@ Tests : les répertoires temporaires sont tous créés sous un répertoire uniqu
 clignote environ une image sur deux. Il n'y a pas de double tampon sur l'Oric (un seul écran hires, en `$A000`) ; la solution
 complète (composer le rectangle hors écran puis le recopier) demande ~1,2 Ko de mémoire que l'on n'a pas encore.
 - **Scène immobile** (`oda_idem`, `drawall.s`) : si la liste mid est identique à celle de la trame précédente (11 colonnes,
-  8 personnages au plus, mémorisées en `PREV_BASE` = fin de la zone des images de la salle, 100 octets), qu'elle ne contient que
+  4 personnages au plus, mémorisées en `PREV_BASE`, avant `IMG_BUF`, 56 octets), qu'elle ne contient que
   des types 2, qu'il n'y a pas d'essuyage et qu'aucune image de la liste bg (flammes) ne touche un fond sauvegardé, ni remise
   du fond ni redessin des personnages : plus de clignotement à l'arrêt, et l'image coûte moitié moins (niveau 9 : 32 000 cycles).
   Au niveau 1 le prince se tient devant une torche : la scène n'est pas jugée immobile (la flamme repasserait sur lui).
@@ -258,6 +258,18 @@ voisines) : la zone d'images contient `0102.BIN` et l'écran est le décor de la
 Mémoire : `$C000-$D982` bibliothèques (6 531 octets), `IMG_BUF` `$DA00`, fonds sauvegardés `$DB80-$DFFF` (1 152 octets).
 `make run_oric` écrit sur la clé de test les 24 salles du niveau. Reste : l'écran n'est pas effacé avant le rechargement
 (le chargement dure environ 0,1 s, le temps d'une lecture de 4 Ko), le chargement n'est pas masqué.
+
+## E7-5 (fait) : herses
+La herse de la salle 5 (niveau 1), voisine de la salle de départ, se referme dans les premières images (état 188 -> 0) et son
+bord est visible à gauche de la salle 1. Ses images changent à chaque image (une par hauteur) mais n'étaient pas dans le fichier
+d'images de la salle, qui ne contenait que celles de la liste de départ : une image absente est ignorée, la herse restait
+invisible. `tools/images_oric.py` ajoute désormais à toute salle où une herse est visible les images du corps (gate8b, pied,
+tête, masque) et, si la herse est sous une case vide, celles du bord (gate8c). Une salle (niveau 9, salle 5) dépasse alors la
+mémoire : on omet ses images de bord (un bord de herse manquera quand elle bouge). Pire salle : 4 512 octets.
+Mémoire : `ROOM_IMG_TAILLE` = `$A000 - $8E50` (4 528 octets, la liste mid mémorisée n'y est plus), liste mid mémorisée
+(`PREV_MAX` = 4 personnages, 56 octets) juste avant `IMG_BUF` (`$DA00`) : les bibliothèques doivent finir avant `$D9C8`.
+Pas fait : `entrance` (fermeture de la porte d'entrée, appelée par la version Neo6502) : aux niveaux 4 et 9 la porte qui se
+ferme donne un écran incrémental différent du redessin complet ; à traiter avec les portes de sortie.
 
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;

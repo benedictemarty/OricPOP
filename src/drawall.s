@@ -39,7 +39,7 @@ oda_imm: .byte 0
 ; moins). La liste fg, qui repasse devant les personnages, est redessinée comme d'habitude (ses images sont idempotentes).
 ; Mémoire de la trame précédente : PREV_BASE (nombre d'entrées, puis 11 colonnes de PREV_MAX + 1 octets), fournie par
 ; l'inclusion (la fin de la zone des images de la salle).
-PREV_MAX = 8
+PREV_MAX = 4
 PREV_COL = PREV_MAX + 1
 
 oda_idem:

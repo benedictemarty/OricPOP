@@ -26,7 +26,7 @@ if not _absent:
     from popdata import room  # noqa: E402
 
 NOMS = ["level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace", "gotsword", "ShadID",
-        "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "startkid", "KidScrn",
+        "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "numtrans", "startkid", "KidScrn",
         "cutscrn", "VisScrn", "PrepCut", "ZEROLSTS", "SURE", "SCRNUM", "genCLS", "bgX", "bgY", "bgIMG",
         "bgOP", "fgX", "fgY", "fgIMG", "fgOP", "addchars", "fast", "midX", "midOFF", "midY", "midIMG", "midOP",
         "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW",
@@ -132,6 +132,8 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
             flammes = [(bg["X"][k], bg["Y"][k]) for k in range(1, bg["X"][0] + 1)
                        if bg["IMG"][k] & 0x7F in set(range(0x52, 0x57)) | set(range(0x61, 0x65))]
             etat = {n: lire(e, symbole(modules, n), 1)[0] for n in LECTURES}
+            etat["porte_salle5"] = lire(e, ro.DONNEES["blueprnt"] + 720 + 4 * 30 + 9, 1)[0]    # état de la herse (salle 5, bloc 9)
+            etat["numtrans"] = lire(e, symbole(modules, "numtrans"), 1)[0]
             e.cmd(f"break {lab['fin2']:X}")
             if salle_apres:      # le prince change de salle : l'écran est redessiné avec les images de la nouvelle salle
                 e.cmd(f"write {symbole(modules, 'cutscrn'):X} {salle_apres:X}")
@@ -285,3 +287,16 @@ def test_changement_de_salle_recharge_les_images(modules):
     diff = [k for k in range(len(attendu)) if ecran[k] != attendu[k]
             and not any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)]
     assert not diff, diff[:20]
+
+
+def test_la_herse_voisine_de_la_salle_de_depart_descend_et_s_affiche(modules):
+    """Niveau 1 : la herse de la salle 5 se referme en quelques images (état 148 -> 0) et son bord, visible à gauche de la
+    salle de départ, est dessiné : le fichier d'images de la salle contient les images de herse (sinon elles sont ignorées)."""
+    data = room.Data()
+    images = io.lire_fichier(io.fichier_salle(1, 1, data))
+    assert (0, 55) in images and (0, 62) in images, "images de herse absentes du fichier de la salle 1"
+    _, complet, etat, _, _ = executer(modules, 1, data, dessin=True, trames=30)
+    assert etat["porte_salle5"] == 0
+    # herse refermée : le treillis occupe les colonnes 0 à 2, des lignes 0 à 50 : au moins 150 pixels allumés de plus que barre seule
+    allumes = sum(bin(complet[y * 40 + x] & 0x3F).count("1") for y in range(0, 50) for x in range(0, 3))
+    assert allumes > 250, allumes

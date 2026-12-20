@@ -80,23 +80,50 @@ def vers_octets(lignes):
 FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
 
 
-def images_de_salle(niveau, salle, data=None):
-    """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE)."""
+CAPACITE = 0xA000 - 0x8E50      # octets réservés au fichier d'images d'une salle (relocate_oric.ROOM_IMG_TAILLE)
+
+
+def images_de_salle(niveau, salle, data=None, bord_herse=True):
+    """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE).
+    BORD_HERSE : ajoute les 8 images de bord de herse (gate8c) quand la salle a une herse sous une case vide."""
     listes = room.build_lists(niveau, salle, data)
     images = {(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g}
     # une torche change de flamme à chaque image : si la salle en a une, il faut les 9 images de flamme
     flammes = {(0, f) for f in FLAMMES}
     if images & flammes:
         images |= flammes
+    # une herse monte ou descend : sa position, donc l'image demandée, change à chaque image (voir _images_herse) ;
+    # ses images sont visibles dans la liste de départ dès qu'elle est dans la vue (même relevée : son pied)
+    herse, bord = _images_herse(data)
+    if images & (herse | bord):
+        images |= herse
+        if bord_herse and images & bord:
+            images |= bord
     return sorted(images)
+
+
+def _images_herse(data):
+    """(images du corps de la herse, images du bord) : le corps (gate8b, pied, tête), le bord (gate8c : herse sous une case vide)."""
+    ident = lambda ids: {(i >> 7, i & 0x7F) for i in ids}
+    bord = ident(data.t["gate8c"][k] for k in range(8))
+    corps = ident([data.t["gate8b"][k] for k in range(8)] + [data.c[k] for k in ("gatebotSTA", "gatebotORA", "gateB1", "gatecmask")])
+    return corps, bord
 
 
 def fichier_salle(niveau, salle, data=None, methode="diffusion"):
     """Contenu du fichier d'images de la salle."""
     data = data or room.Data()
+    complet = _fichier(niveau, salle, data, methode, True)
+    if len(complet) <= CAPACITE:
+        return complet
+    # trop gros pour la mémoire (niveau 9 salle 5) : sans les images de bord de herse (le bord d'une herse manque quand elle bouge)
+    return _fichier(niveau, salle, data, methode, False)
+
+
+def _fichier(niveau, salle, data, methode, bord_herse):
     tables = room.bg_tables(data, niveau)
     entrees, zone = [], bytearray()
-    for table, idx in images_de_salle(niveau, salle, data):
+    for table, idx in images_de_salle(niveau, salle, data, bord_herse):
         img = tables[table][idx - 1]
         octets = vers_octets(reduire(img, methode))
         entrees.append((table, idx, img.width, img.height, len(zone)))
