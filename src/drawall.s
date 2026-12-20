@@ -34,7 +34,8 @@ oda_imm: .byte 0
 
 ; Scène immobile : si la liste mid (personnages) est la même qu'à la trame précédente, si elle ne contient que des personnages
 ; de type 2, s'il n'y a pas d'essuyage et si aucune image de la liste bg (flammes de torche...) ne touche un fond sauvegardé,
-; l'écran est déjà juste : on ne remet ni ne redessine rien (le prince ne clignote plus à l'arrêt, et la trame coûte moitié
+; l'écran est déjà juste : on ne remet ni ne redessine rien (si une flamme repasse sur un personnage : on ne remet pas le fond,
+; on redessine seulement les personnages par-dessus la flamme, `oda_imm` = 2 ; le prince n'est alors absent que le temps d'une flamme) (le prince ne clignote plus à l'arrêt, et la trame coûte moitié
 ; moins). La liste fg, qui repasse devant les personnages, est redessinée comme d'habitude (ses images sont idempotentes).
 ; Mémoire de la trame précédente : PREV_BASE (nombre d'entrées, puis 11 colonnes de PREV_MAX + 1 octets), fournie par
 ; l'inclusion (la fin de la zone des images de la salle).
@@ -90,7 +91,8 @@ oi_c:   lda POP_midTYP,x
         bne oi_non
         dex
         bne oi_c
-        jmp oda_bgdisj              ; C = 1 si aucune image bg ne touche un fond sauvegardé
+        sec                         ; même liste mid
+        rts
 oi_non: clc
         rts
 
@@ -239,9 +241,15 @@ oda_core:
         jmp oda_wp
 oda_rest: jsr oda_idem             ; personnages inchangés depuis la trame précédente ? (C = 1)
         lda #0
-        rol                         ; oda_imm = C
         sta oda_imm
-        bne oda_bg                  ; oui : ni remise du fond, ni essuyages, ni redessin des personnages
+        bcc oda_norm
+        jsr oda_bgdisj              ; oui ; une image bg (flamme) touche-t-elle un fond sauvegardé ? (C = 1 : non)
+        lda #1                      ; 1 : rien à remettre ni à redessiner
+        bcs oda_i
+        lda #2                      ; 2 : les flammes repassent sur le prince : on le redessine par-dessus, sans remise du fond
+oda_i:  sta oda_imm
+        jmp oda_bg
+oda_norm:
         jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
 oda_wp: jsr oda_wipes
 oda_bg: ldx #1
@@ -262,7 +270,8 @@ oda_b1: stx oda_x
         inx
         bne oda_b
 oda_f0: lda oda_imm
-        bne oda_apres_mid
+        cmp #1
+        beq oda_apres_mid
         jsr oda_mid
         jsr oda_memo
 oda_apres_mid:
@@ -459,6 +468,9 @@ om_param:
         and #$7F
         cmp #2
         bne +
+        lda oda_imm                 ; image 2 : le fond sauvegardé est déjà celui de ce personnage
+        cmp #2
+        beq +
         jsr peel_save
 +       jmp lay
 
