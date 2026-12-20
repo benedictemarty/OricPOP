@@ -357,3 +357,11 @@ Carte révisée : bibliothèques `$C000-$E5FF` (au plus), liste précédente `$E
 `SLOTS` `$FA00` ; `WBUF` (composition des essuyages, 255 octets) est le 4e emplacement d'image (`$FE20`).
 Mesure (niveau 1, salle 3, prince qui court vers le garde) : plus aucune trame sur la voie ordinaire ; dessin ~74 000 cycles ; période 136 000
 (la logique d'origine et d'`AUTO` pèse ~62 000 cycles).
+
+### E9-5 : profil d'une trame et premières optimisations
+
+Profil pas à pas d'une trame (niveau 1, salle 3, prince qui court vers le garde, 155 000 cycles) : jeu d'origine 36 000 (23 %), code Oric 119 000 (77 %).
+Postes principaux du code Oric : lecture des images sur la clé (`l_reste`, `charger`, `oc_s`, ~22 000), copie ligne par ligne des fonds (`cb_l`, ~18 000),
+`lay` et ses boucles (~25 000), multiplications par additions répétées (`cm_mul`, ~9 000).
+Faits : multiplication 8 x 8 par décalages ; copie des fonds en comptant à rebours avec opérandes patchés (14 cycles/octet au lieu de 19).
+Mesure : période médiane 136 000 -> 130 700 cycles. Reste à voir : lecture des images (boucle de 18 cycles/octet), sauvegarde des fonds, `lay`.

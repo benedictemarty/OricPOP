@@ -51,20 +51,24 @@ cm_ch:   .byte 0
 cm_x:    .byte 0
 cm_y:    .byte 0
 
-; cm_a = A x X (X >= 1)
-cm_mul: sta D_T
+; cm_a = A x X (produit 8 x 8 -> 16 bits par décalages : ~100 cycles au lieu d'une addition par unité de X)
+cm_mul: stx cm_t
+        sta D_T
         lda #0
-        sta cm_a
-        sta cm_a+1
--       lda cm_a
+        ldx #8
+        lsr cm_t
+-       bcc +
         clc
         adc D_T
-        sta cm_a
-        bcc +
-        inc cm_a+1
-+       dex
++       ror
+        ror cm_t
+        dex
         bne -
+        sta cm_a+1
+        lda cm_t
+        sta cm_a
         rts
+cm_t:   .byte 0
 
 ; Image oda_ei de la table oda_tab dans l'emplacement cm_k (relue seulement si elle n'y est pas) ; LY_IMG, LY_LARG, LY_HAUT réglés.
 ; Sortie : C = 1 si l'image est illisible.
@@ -894,17 +898,28 @@ cr_f:   ldx cm_x                    ; désactivation : ligne de début = ligne d
         sta cm_s+2,y
         rts
 
-; cm_a += A x X (X >= 1)
+; cm_a += A x X
 cm_mul2:
+        stx cm_t
         sta D_T
--       lda cm_a
+        lda #0
+        ldx #8
+        lsr cm_t
+-       bcc +
         clc
         adc D_T
-        sta cm_a
-        bcc +
-        inc cm_a+1
-+       dex
++       ror
+        ror cm_t
+        dex
         bne -
+        tax                         ; octet haut du produit
+        lda cm_a
+        clc
+        adc cm_t
+        sta cm_a
+        txa
+        adc cm_a+1
+        sta cm_a+1
         rts
 
 ; Lignes de la structure X comprises dans la bande [., cm_l1) : C = 0 tampon -> écran, C = 1 écran -> tampon.
@@ -941,12 +956,20 @@ cb_l:   lda cm_s+2,x
         ldy D_DST+1
         sta D_DST+1
         sty D_SRC+1
-+       ldy #0
--       lda (D_SRC),y
-        sta (D_DST),y
-        iny
-        cpy D_LARG
-        bne -
++       lda D_SRC                   ; copie en comptant à rebours, opérandes patchés (14 cycles par octet au lieu de 19)
+        sta cb_s+1
+        lda D_SRC+1
+        sta cb_s+2
+        lda D_DST
+        sta cb_d+1
+        lda D_DST+1
+        sta cb_d+2
+        ldy D_LARG
+        dey
+cb_s:   lda $FFFF,y
+cb_d:   sta $FFFF,y
+        dey
+        bpl cb_s
         lda cm_s+4,x
         clc
         adc D_LARG
