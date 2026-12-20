@@ -165,7 +165,12 @@ def test_debut_de_niveau(modules, niveau):
     v, cycles = executer(modules, niveau, data)
     info = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40:][:3]   # OFF_INFO + $40
     scrn, bloc, face = info
+    if niveau == 7:      # le prince commence en bas de la salle 17 : CUTCHECK (AUTO) le fait passer dans la salle du dessous
+        from popdata import level
+        scrn = level.load(7).room(17).down
     assert v["KidScrn"] == scrn and v["VisScrn"] == scrn
+    if niveau == 7:
+        return
     assert (v["CharBlockX"], v["CharBlockY"]) == (bloc % 10, bloc // 10)
     # STARTKID écrit CharFace = INFO ^ $FF ; la séquence « turn » du départ normal le retourne, tandis que les
     # départs spéciaux des niveaux 1 (chute) et 13 (course) le laissent tel quel

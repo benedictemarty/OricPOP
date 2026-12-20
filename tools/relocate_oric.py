@@ -35,7 +35,10 @@ HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, ha
 # octets (`.virtual`) bien que 2001 soient assemblés.
 ORDRE = [("GRAFIX", "grafix"), ("TABLES", "tables"), ("FRAMEADV", "frameadv"), ("GAMEBG", "gamebg"),
          ("CTRLSUBS", "ctrlsubs"), ("SUBS", "subs"), ("FRAMEDEF", "seqtable"), ("SEQTABLE", "seqtab"),
-         ("CTRL", "ctrl"), ("COLL", "coll"), ("MOVER", "mover"), ("MISC", "misc"), ("TOPCTRL", "topctrl")]
+         ("CTRL", "ctrl"), ("COLL", "coll"), ("MOVER", "mover"), ("MISC", "misc"), ("TOPCTRL", "topctrl"),
+         ("AUTO", "auto")]
+# modules placés à une adresse fixe, hors de la zone basse (pleine) : AUTO (garde, 2497 octets) dans la RAM haute
+ABSOLUS = {"AUTO": 0xF000}
 ALIGNES = set()
 # le code d'origine suppose ces zones alignées sur une page (blueprnt = $B700, imlists = $AC00, etc.)
 PAGES = {"imlists", "salle0", "redbufs", "mobtables"}
@@ -46,7 +49,7 @@ ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 31
          ("savedgame", 6), ("textline", 40), ("stubs", STUBS_TAILLE)]
 # modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
 # (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
-STUB_DECALAGES = {"auto": 0x00, "specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
+STUB_DECALAGES = {"specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
 ROOM_IMG_TAILLE = 0xA000 - 0x8E50     # la plus grosse salle fait 4695 octets (avec les 9 flammes de torche et les images des herses)
 ROOM_LST_TAILLE = 0
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
@@ -63,6 +66,10 @@ def _plan():
     """Adresses de tout : modules, puis données, puis tampons de la salle, à la suite de $0600."""
     cur, adr, pris = VARS_FIN, {}, {}
     for nom, sym in ORDRE:
+        if nom in ABSOLUS:
+            adr[sym] = ABSOLUS[nom]
+            pris[nom] = (ABSOLUS[nom], _taille(nom))
+            continue
         if nom in ALIGNES:
             cur = (cur + 255) & ~255
         adr[sym] = cur

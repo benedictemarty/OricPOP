@@ -76,7 +76,7 @@ def test_les_variables_d_origine_ne_touchent_pas_la_loci():
 
 
 def test_les_modules_s_assemblent_en_nmos(modules):
-    assert len(modules) == 13
+    assert len(modules) == 14
     for nom, (adr, octets, sym) in modules.items():
         assert octets, nom
 
