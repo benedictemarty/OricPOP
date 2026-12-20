@@ -20,10 +20,11 @@ pl_xr:     .byte 0
 pl_top:    .byte 0
 pl_bot:    .byte 0
 
-; Réinitialise le tampon : à appeler quand l'écran est effacé ou la salle change.
+; Réinitialise le tampon (et oublie la liste mid de la trame précédente) : à appeler quand l'écran est effacé ou la salle change.
 peel_init:
         lda #0
         sta peel_n
+        sta PREV_BASE           ; la liste mid mémorisée (scène immobile, drawall.s) est périmée aussi
         lda peel_base
         sta peel_free
         lda peel_base+1

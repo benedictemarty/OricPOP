@@ -7,6 +7,7 @@
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
 PEEL_FIN = $E000
+PREV_BASE = PREVBASE
         .include "../src/hooks.s"
         .include "../src/input_orig.s"
         .include "../src/dessin.s"
@@ -15,6 +16,7 @@ PEEL_FIN = $E000
         .include "../src/decor.s"
         .include "../src/peel.s"
         .include "../src/drawall.s"
+        .include "../src/cadence.s"
         .include "../src/clavier.s"
         .include "../src/entree.s"
         .if RUN
@@ -106,10 +108,15 @@ deco:
         jsr POP_fast
         jsr oric_drawall           ; liste mid seule : bg et fg sont vides
         .if RUN
-rn_jeu: jsr oric_frame              ; jeu : image après image, sans fin
+        jsr oric_cadence_init
+rn_jeu: jsr oric_frame              ; jeu : image après image, sans fin, 12 images par seconde
+        jsr oric_cadence
         jmp rn_jeu
         .endif
         .if FRAMES
+        .if PACE
+        jsr oric_cadence_init
+        .endif
         lda #FRAMES
         sta nframes
 of_boucle:
@@ -122,6 +129,9 @@ of_boucle:
 of_sans:
         .endif
         jsr oric_frame
+        .if PACE
+        jsr oric_cadence
+        .endif
         dec nframes
         bne of_boucle
         .endif

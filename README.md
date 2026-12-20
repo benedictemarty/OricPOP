@@ -21,5 +21,5 @@ python3 -m pytest tests/ -q -p no:cacheprovider
 
 ## Lancer
 
-- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé, et lance la boucle d'images : flèches gauche/droite/haut/bas et ESPACE (bouton) font agir le prince. Pas encore de cadence fixe ni de synchronisation avec l'écran : l'image clignote, et la salle n'est pas rechargée quand le prince en change.
+- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé, et lance la boucle d'images : flèches gauche/droite/haut/bas et ESPACE (bouton) font agir le prince. Cadence de 12 images par seconde. Le prince clignote quand il bouge (un seul écran hires, pas de double tampon) et la salle n'est pas rechargée quand il en change.
 - `make test` : tous les tests.

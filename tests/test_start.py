@@ -66,14 +66,14 @@ def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0)):
+def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0):
     d = Path(tempfile.mkdtemp(prefix="start-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
     brut = d / "brut.bin"
     brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     libs, binf, lab = ph.assembler_en_deux(ROOT / "tests/start_test.s",
-                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}", f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}",
-                              f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"],
+                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}", f"PACE={cadence}", f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}",
+                              f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}", f"HARNAIS={ro.HARNAIS}"],
                              d, dessin)
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
@@ -112,7 +112,10 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
         if trames:       # écran après les trames, puis écran redessiné entièrement de l'état final
             lec = lambda: b"".join(lire(e, a, min(0x1000, 0xA000 + 7680 - a)) for a in range(0xA000, 0xA000 + 7680, 0x1000))
             apres = lec()
+            mid = {c: lire(e, symbole(modules, "mid" + c), 1 + 46) for c in ("X", "OFF", "Y", "IMG", "OP", "TYP", "TAB", "CU", "CD", "CL", "CR")}
+            globals()["DERNIER_MID"] = [{c: v[k] for c, v in mid.items()} for k in range(1, mid["X"][0] + 1)]
             bg = {c: lire(e, symbole(modules, "bg" + c), 1 + 46) for c in ("X", "Y", "IMG")}      # torches : bg, par `fast`
+            globals()["DERNIER_BG"] = [(bg["X"][k], bg["Y"][k], bg["IMG"][k]) for k in range(1, bg["X"][0] + 1)]
             flammes = [(bg["X"][k], bg["Y"][k]) for k in range(1, bg["X"][0] + 1)
                        if bg["IMG"][k] & 0x7F in set(range(0x52, 0x57)) | set(range(0x61, 0x65))]
             etat = {n: lire(e, symbole(modules, n), 1)[0] for n in LECTURES}
@@ -222,3 +225,28 @@ def test_trames_en_marchant_ecran_incremental_egal_redessin(modules, touche):
         return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
     diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
     assert not diff, (len(diff), diff[:20], etat)
+
+
+def test_scene_immobile_ne_redessine_pas_le_prince(modules):
+    """Niveau 9, prince immobile et loin des torches : une trame complète coûte plus de 65 000 cycles, une trame de scène
+    immobile (ni remise du fond ni redessin du prince) moins de 40 000 ; l'écran reste celui d'un redessin complet."""
+    data = room.Data()
+    _, _, _, c20, _ = executer(modules, 9, data, dessin=True, trames=20)
+    apres, complet, _, c60, flammes = executer(modules, 9, data, dessin=True, trames=60)
+    assert (c60 - c20) / 40 < 40000, (c60 - c20) / 40
+
+    def flamme(k):
+        return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+    assert not [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+
+
+def test_cadence_douze_images_par_seconde(modules):
+    """Avec la cadence (T1 du VIA), chaque image dure 83 332 cycles que la scène soit immobile (trame courte) ou non."""
+    data = room.Data()
+    _, _, _, c20, _ = executer(modules, 9, data, dessin=True, trames=20, cadence=1)
+    _, _, _, c50, _ = executer(modules, 9, data, dessin=True, trames=50, cadence=1)
+    assert abs((c50 - c20) / 30 - 83332) < 400, (c50 - c20) / 30
+    _, _, _, d20, _ = executer(modules, 1, data, dessin=True, trames=20, cadence=1, touche=(7, 0x10, 1))
+    _, _, _, d50, _ = executer(modules, 1, data, dessin=True, trames=50, cadence=1, touche=(7, 0x10, 1))
+    # niveau 1, le prince court : l'image dépasse 83 332 cycles, on ne la rattrape pas (jamais plus vite que 12 images/s)
+    assert 83332 - 400 < (d50 - d20) / 30 < 120000, (d50 - d20) / 30

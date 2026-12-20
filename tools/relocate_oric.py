@@ -24,8 +24,8 @@ SORTIE = RACINE / "build/oric/asm"
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
-IMG_BUF = 0xDC00       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
-PEEL_BASE = 0xDD80     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (640 octets : 1 rectangle de prince)
+IMG_BUF = 0xD980       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+PEEL_BASE = 0xDB00     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (1280 octets : 3 rectangles de prince)
 PEEL_FIN = 0xE000
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
@@ -47,6 +47,7 @@ ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 31
 # (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
 STUB_DECALAGES = {"auto": 0x00, "specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
 ROOM_IMG_TAILLE = 4352     # la plus grosse salle fait 4302 octets (avec les 9 flammes de torche)
+PREV_TAILLE = 100      # mémoire de la liste mid de la trame précédente (drawall.s), juste après les images de la salle
 ROOM_LST_TAILLE = 0
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
 # entrées de la table de sauts de SPECIALK reprises du code d'origine : position dans la table de hooks.s -> position dans SPECIALK
@@ -88,6 +89,7 @@ DONNEES = {sym: _ADR[sym] for sym, _ in ZONES if sym != "salle0"}
 DONNEES.update({n: _ADR[n] for n in STUB_DECALAGES})
 STUBS = {n: _ADR[n] for n in STUB_DECALAGES}
 ROOM_IMG, ROOM_LST = _ADR["room_img"], _ADR["room_lst"]
+PREV_BASE = ROOM_IMG + ROOM_IMG_TAILLE
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
 

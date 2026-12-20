@@ -27,7 +27,7 @@ class Emu:
         """FENETRE : ouvre la fenêtre de l'émulateur (sinon sans écran, pour les tests)."""
         self.p = subprocess.Popen([EMU, *([] if fenetre else ["-n"]), "--control", "-m", "atmos", "-r", ROM, "--loci",
                                    "--loci-usb", "none", "--loci-usb", str(usb), *extra],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=(open(os.environ["ORIC_ERR"], "w") if os.environ.get("ORIC_ERR") else subprocess.DEVNULL), text=True)
         self.attendre("EVT stopped")
 
     def attendre(self, prefixe):
@@ -61,7 +61,7 @@ class Emu:
         self.p.wait(timeout=10)
 
 
-NOMS_BIBLIOTHEQUES = ("oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat")
+NOMS_BIBLIOTHEQUES = ("oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat")
 
 
 def assembler_en_deux(src, defs, include, dessin):

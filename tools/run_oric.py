@@ -30,8 +30,8 @@ def lancer(niveau, capture=None):
     (d / "brut.bin").write_bytes(brut)
     libs, binf, lab = ph.assembler_en_deux(RACINE / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}",
-                              "DRAW=1", "RUN=1", "FRAMES=0", "KEYCOL=0", "KEYBIT=0", "KEYAFTER=0", f"ROOMIMG={ro.ROOM_IMG}",
-                              f"PEELBASE={ro.PEEL_BASE}", f"HARNAIS={ro.HARNAIS}"], d, True)
+                              "DRAW=1", "RUN=1", "FRAMES=0", "PACE=0", "KEYCOL=0", "KEYBIT=0", "KEYAFTER=0", f"ROOMIMG={ro.ROOM_IMG}",
+                              f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}", f"HARNAIS={ro.HARNAIS}"], d, True)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()

@@ -228,10 +228,27 @@ Tests : les répertoires temporaires sont tous créés sous un répertoire uniqu
 - Contrôle : `tests/test_start.py` compare, pose par pose et abscisse par abscisse, la course à droite et le demi-tour à gauche
   avec les relevés du portage Neo6502 (même code d'origine) ; 64 trames en courant, en se retournant ou en sautant : écran
   incrémental = redessin complet.
-- Mémoire : bibliothèques 7106 octets (`$C000-$DBC1`), `IMG_BUF` `$DC00`, fonds sauvegardés `$DD80-$DFFF` (640 octets :
-  un prince ; avec un garde il faudra décharger des modules).
+- Mémoire : voir E7-2.
 - Pas fait : cadence, synchronisation avec le balayage (le prince disparaît un instant à chaque image : l'écran clignote),
   rechargement des images à un changement de salle, sons, temps, gardes.
+
+## E7-2 (fait) : mesure de l'image, scène immobile, cadence
+**Mesure** (`python3 tools/mesure_trames.py [niveau] [trames] [colonne bit]`, cycles médians d'une image du niveau 1) : période
+70 000 à 83 000 cycles (12 images/s) ; le prince est **absent de l'écran** pendant 36 000 à 41 000 cycles de chaque image
+(remise du fond 5 500, liste bg 4 800, lecture de l'image sur la clé 2 300, sauvegarde du fond 5 400, `lay` 18 500) : il
+clignote environ une image sur deux. Il n'y a pas de double tampon sur l'Oric (un seul écran hires, en `$A000`) ; la solution
+complète (composer le rectangle hors écran puis le recopier) demande ~1,2 Ko de mémoire que l'on n'a pas encore.
+- **Scène immobile** (`oda_idem`, `drawall.s`) : si la liste mid est identique à celle de la trame précédente (11 colonnes,
+  8 personnages au plus, mémorisées en `PREV_BASE` = fin de la zone des images de la salle, 100 octets), qu'elle ne contient que
+  des types 2, qu'il n'y a pas d'essuyage et qu'aucune image de la liste bg (flammes) ne touche un fond sauvegardé, ni remise
+  du fond ni redessin des personnages : plus de clignotement à l'arrêt, et l'image coûte moitié moins (niveau 9 : 32 000 cycles).
+  Au niveau 1 le prince se tient devant une torche : la scène n'est pas jugée immobile (la flamme repasserait sur lui).
+- **Cadence** (`src/cadence.s`) : T2 du VIA décompte librement ; en fin d'image on en déduit le travail (compteur + drapeau)
+  et on attend ce qui manque pour 83 332 cycles = 12,0 images/s (testé : 83 333 cycles par image, scène immobile). Une image
+  plus longue (le prince qui court : 92 000 cycles) n'est pas rattrapée.
+- **Mémoire** (bibliothèques sans `hal.s`, qui n'est pas dans le jeu : le test de la carte le comptait à tort, 1 180 octets) :
+  `$C000-$D93B` bibliothèques (6 460 octets), `$D980` `IMG_BUF` (384), `$DB00-$DFFF` fonds sauvegardés (1 280 octets),
+  `$9F50` liste mid précédente (100 octets).
 
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;

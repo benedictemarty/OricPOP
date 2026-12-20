@@ -30,6 +30,199 @@ oric_drawall:
         bpl -
         rts
 oda_zp: .fill 64
+oda_imm: .byte 0
+
+; Scène immobile : si la liste mid (personnages) est la même qu'à la trame précédente, si elle ne contient que des personnages
+; de type 2, s'il n'y a pas d'essuyage et si aucune image de la liste bg (flammes de torche...) ne touche un fond sauvegardé,
+; l'écran est déjà juste : on ne remet ni ne redessine rien (le prince ne clignote plus à l'arrêt, et la trame coûte moitié
+; moins). La liste fg, qui repasse devant les personnages, est redessinée comme d'habitude (ses images sont idempotentes).
+; Mémoire de la trame précédente : PREV_BASE (nombre d'entrées, puis 11 colonnes de PREV_MAX + 1 octets), fournie par
+; l'inclusion (la fin de la zone des images de la salle).
+PREV_MAX = 8
+PREV_COL = PREV_MAX + 1
+
+oda_idem:
+        lda POP_wipeX
+        bne oi_non
+        lda POP_midX
+        beq oi_non
+        cmp PREV_BASE
+        bne oi_non
+        cmp #PREV_MAX + 1
+        bcs oi_non
+        tax
+oi_c:   lda POP_midTYP,x
+        and #$7F
+        cmp #2
+        bne oi_non
+        lda POP_midX,x
+        cmp PREV_BASE + 1,x
+        bne oi_non
+        lda POP_midOFF,x
+        cmp PREV_BASE + 1 + PREV_COL,x
+        bne oi_non
+        lda POP_midY,x
+        cmp PREV_BASE + 1 + 2 * PREV_COL,x
+        bne oi_non
+        lda POP_midIMG,x
+        cmp PREV_BASE + 1 + 3 * PREV_COL,x
+        bne oi_non
+        lda POP_midOP,x
+        cmp PREV_BASE + 1 + 4 * PREV_COL,x
+        bne oi_non
+        lda POP_midTYP,x
+        cmp PREV_BASE + 1 + 5 * PREV_COL,x
+        bne oi_non
+        lda POP_midTAB,x
+        cmp PREV_BASE + 1 + 6 * PREV_COL,x
+        bne oi_non
+        lda POP_midCU,x
+        cmp PREV_BASE + 1 + 7 * PREV_COL,x
+        bne oi_non
+        lda POP_midCD,x
+        cmp PREV_BASE + 1 + 8 * PREV_COL,x
+        bne oi_non
+        lda POP_midCL,x
+        cmp PREV_BASE + 1 + 9 * PREV_COL,x
+        bne oi_non
+        lda POP_midCR,x
+        cmp PREV_BASE + 1 + 10 * PREV_COL,x
+        bne oi_non
+        dex
+        bne oi_c
+        jmp oda_bgdisj              ; C = 1 si aucune image bg ne touche un fond sauvegardé
+oi_non: clc
+        rts
+
+; Mémorise la liste mid pour la trame suivante (au-delà de PREV_MAX entrées : $FF, jamais égal).
+oda_memo:
+        lda POP_midX
+        cmp #PREV_MAX + 1
+        bcc om_ok
+        lda #$FF
+        sta PREV_BASE
+        rts
+om_ok:  sta PREV_BASE
+        tax
+        beq om_f
+om_k:   lda POP_midX,x
+        sta PREV_BASE + 1,x
+        lda POP_midOFF,x
+        sta PREV_BASE + 1 + PREV_COL,x
+        lda POP_midY,x
+        sta PREV_BASE + 1 + 2 * PREV_COL,x
+        lda POP_midIMG,x
+        sta PREV_BASE + 1 + 3 * PREV_COL,x
+        lda POP_midOP,x
+        sta PREV_BASE + 1 + 4 * PREV_COL,x
+        lda POP_midTYP,x
+        sta PREV_BASE + 1 + 5 * PREV_COL,x
+        lda POP_midTAB,x
+        sta PREV_BASE + 1 + 6 * PREV_COL,x
+        lda POP_midCU,x
+        sta PREV_BASE + 1 + 7 * PREV_COL,x
+        lda POP_midCD,x
+        sta PREV_BASE + 1 + 8 * PREV_COL,x
+        lda POP_midCL,x
+        sta PREV_BASE + 1 + 9 * PREV_COL,x
+        lda POP_midCR,x
+        sta PREV_BASE + 1 + 10 * PREV_COL,x
+        dex
+        bne om_k
+om_f:   rts
+
+; C = 1 si aucune image de la liste bg ne recouvre un des rectangles de peel_tab (colonnes [col, col + largeur),
+; lignes [haut, haut + hauteur)) ; une image est (X, Y = ligne du bas) de largeur w et de hauteur h.
+od_x:   .byte 0
+od_y:   .byte 0
+od_w:   .byte 0
+od_h:   .byte 0
+od_t:   .byte 0
+od_t2:  .byte 0
+od_b:   .byte 0
+
+oda_bgdisj:
+        ldx #1
+od_e:   cpx POP_bgX
+        beq od_e1
+        bcs od_ok
+od_e1:  stx oda_x
+        lda POP_bgIMG,x
+        jsr oda_cherche
+        bcs od_next
+        ldy #2
+        lda (D_HDR),y
+        sta od_w
+        iny
+        lda (D_HDR),y
+        sta od_h
+        ldx oda_x
+        lda POP_bgX,x
+        sta od_x
+        lda POP_bgY,x
+        sta od_y
+        jsr od_rects                ; C = 1 : l'image ne touche aucun fond sauvegardé
+        bcc od_hit
+od_next: ldx oda_x
+        inx
+        bne od_e
+od_ok:  sec
+        rts
+od_hit: clc                         ; recouvrement : pas de scène immobile
+        rts
+
+od_rects:
+        lda peel_n
+        beq od_libre
+        asl
+        asl
+        tax
+od_r:   dex                         ; X pointe sur la fin de l'enregistrement j + 1, on le ramène au début du j
+        dex
+        dex
+        dex
+        lda peel_tab,x              ; colonnes disjointes : X >= col + largeur, ou X + w <= col
+        clc
+        adc peel_tab + 1,x
+        sta od_t
+        lda od_x
+        cmp od_t
+        bcs od_rn
+        clc
+        adc od_w
+        cmp peel_tab,x
+        beq od_rn
+        bcc od_rn
+        lda od_y                    ; lignes disjointes : Y < haut, ou Y + 1 - h >= bas
+        cmp peel_tab + 2,x
+        bcc od_rn
+        lda peel_tab + 2,x
+        clc
+        adc peel_tab + 3,x
+        sta od_b
+        lda od_y
+        sec
+        sbc od_h
+        sta od_t
+        lda #0
+        sbc #0
+        sta od_t2
+        inc od_t
+        bne +
+        inc od_t2
++       lda od_t2
+        bmi od_touche
+        bne od_rn
+        lda od_t
+        cmp od_b
+        bcs od_rn
+od_touche: clc
+        rts
+od_rn:  cpx #0
+        bne od_r
+od_libre: sec
+        rts
+
 
 oda_core:
         lda #<ROOM_IMG
@@ -41,8 +234,15 @@ oda_core:
         beq oda_rest
         jsr oda_cls                 ; écran effacé : les fonds sauvegardés sont périmés
         jsr peel_init
+        lda #0
+        sta oda_imm
         jmp oda_wp
-oda_rest: jsr peel_restore         ; sinon on remet les fonds que les personnages recouvraient
+oda_rest: jsr oda_idem             ; personnages inchangés depuis la trame précédente ? (C = 1)
+        lda #0
+        rol                         ; oda_imm = C
+        sta oda_imm
+        bne oda_bg                  ; oui : ni remise du fond, ni essuyages, ni redessin des personnages
+        jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
 oda_wp: jsr oda_wipes
 oda_bg: ldx #1
 oda_b:  cpx POP_bgX
@@ -61,7 +261,11 @@ oda_b1: stx oda_x
         ldx oda_x
         inx
         bne oda_b
-oda_f0: jsr oda_mid
+oda_f0: lda oda_imm
+        bne oda_apres_mid
+        jsr oda_mid
+        jsr oda_memo
+oda_apres_mid:
         ldx #1
 oda_f:  cpx POP_fgX
         beq oda_f1

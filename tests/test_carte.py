@@ -28,11 +28,11 @@ def modules():
 def taille_hal(tmp):
     """Taille des bibliothèques de l'Oric, assemblées ensemble."""
     src = tmp / "hal_all.s"
-    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "input_orig", "dessin", "decor", "lay", "loci", "hal", "peel", "drawall", "clavier", "entree", "frame"))
+    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "input_orig", "dessin", "decor", "lay", "loci", "peel", "drawall", "cadence", "clavier", "entree", "frame"))
     # les symboles d'origine (POP_*) et ROOM_IMG viennent du harnais : valeurs factices pour mesurer la taille
     noms = set(re.findall(r"POP_\w+", (RACINE / "src/drawall.s").read_text()))
     noms |= set(re.findall(r"POP_\w+", (RACINE / "src/peel.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/frame.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/entree.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/input_orig.s").read_text()))
-    defs = "".join(f"{n} = $1000\n" for n in sorted(noms)) + f"ROOM_IMG = ${ro.ROOM_IMG:04x}\nPEEL_FIN = $A000\n"
+    defs = "".join(f"{n} = $1000\n" for n in sorted(noms)) + f"ROOM_IMG = ${ro.ROOM_IMG:04x}\nPEEL_FIN = $A000\nPREV_BASE = $9F50\n"
     src.write_text(f'.cpu "6502"\n{defs}LIRE_TOUCHES = oric_input\n* = ${ro.HAL:04x}\n{inc}\n')
     sortie = tmp / "hal_all.bin"
     r = subprocess.run(["64tass", "-q", "-Wno-portable", "-C", "-a", "--nostart", "-o", str(sortie), str(src)],
@@ -50,6 +50,7 @@ def blocs(modules, tmp):
           ("textline", ro.DONNEES["textline"], 40),
           ("remplacements rts", ro.DONNEES["stubs"], ro.STUBS_TAILLE),
           ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
+          ("liste mid précédente", ro.PREV_BASE, ro.PREV_TAILLE),
           ("tampon d'une image de personnage", ro.IMG_BUF, 384),
           ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]
@@ -92,8 +93,8 @@ def test_equivalences_non_portees():
 
 
 def test_places_pour_les_personnages(modules, tmp_path):
-    """Les fonds sauvegardés sous les personnages : au moins un rectangle de prince (au plus 10 x 41 octets), et la
+    """Les fonds sauvegardés sous les personnages : au moins deux rectangles de prince (au plus 10 x 41 octets), et la
     plus grosse salle (4302 octets) tient dans le tampon des images de la salle."""
-    assert ro.PEEL_FIN - ro.PEEL_BASE >= 10 * 41      # un prince ; avec un garde il faudra le double (modules à la demande)
+    assert ro.PEEL_FIN - ro.PEEL_BASE >= 2 * 10 * 41      # un prince et un garde
     assert ro.ROOM_IMG_TAILLE >= 4302
     assert ro.ROOM_IMG + ro.ROOM_IMG_TAILLE <= 0xA000
