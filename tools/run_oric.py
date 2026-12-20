@@ -18,7 +18,7 @@ import relocate_oric as ro  # noqa: E402
 import test_start as ts  # noqa: E402
 
 
-def lancer(niveau, capture=None):
+def lancer(niveau, capture=None, salle=0):
     from popdata import room
     import popdata
     import images_oric as io
@@ -26,7 +26,12 @@ def lancer(niveau, capture=None):
     modules = ro.construire()
     d = Path(tempfile.mkdtemp(prefix="run-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${ts.symbole(modules, n):04x}\n" for n in ts.NOMS))
-    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()
+    brut = bytearray((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
+    if salle:       # le prince part de cette salle, sur la première case de sol de la rangée du milieu (blocs 10 à 19)
+        from popdata import level
+        tuiles = level.load(niveau).room(salle).tiles
+        bloc = next((b for b in range(10, 20) if tuiles[b] in (1, 2)), 10)
+        brut[2048 + 0x40:2048 + 0x43] = bytes((salle, bloc, 0))
     (d / "brut.bin").write_bytes(brut)
     libs, binf, lab = ph.assembler_en_deux(RACINE / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}",
@@ -57,8 +62,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--level", type=int, default=1)
     ap.add_argument("--shot")
+    ap.add_argument("--room", type=int, default=0, help="salle de départ du prince (sinon celle du niveau)")
     a = ap.parse_args()
-    e = lancer(a.level, a.shot)
+    e = lancer(a.level, a.shot, a.room)
     try:
         e.p.wait()
     except KeyboardInterrupt:

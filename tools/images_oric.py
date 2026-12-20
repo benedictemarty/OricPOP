@@ -195,6 +195,27 @@ def lire_fichier(donnees):
 PERSOS = {0: "IMG.CHTAB1", 1: "IMG.CHTAB2", 2: "IMG.CHTAB3", 4: "IMG.CHTAB5", 6: "IMG.CHTAB7"}
 
 
+# jeu d'images de l'adversaire de chaque niveau (MISC.S `chset`, indexé par le numéro de niveau) -> fichier d'images ;
+# les niveaux 13 et 14 (jeu 5) n'ont pas de garde à images
+CHSET_NIVEAU = (0, 0, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 4, 5, 5)
+CHSETS_GARDE = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT", "IMG.CHTAB4.SHAD", "IMG.CHTAB4.VIZ")
+
+
+def ecrire_garde(dossier, niveau):
+    """Écrit POP/C3/NNN.IMG : les images de l'adversaire du niveau (table de personnages 3) ; rend le nombre de fichiers."""
+    jeu = CHSET_NIVEAU[niveau]
+    sous = Path(dossier) / "C3"
+    sous.mkdir(parents=True, exist_ok=True)
+    for f in sous.glob("*.IMG"):
+        f.unlink()
+    if jeu >= len(CHSETS_GARDE):
+        return 0
+    images = imgtab.load(CHSETS_GARDE[jeu])
+    for img in images:
+        (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
+    return len(images)
+
+
 def fichier_image(img, methode="seuil"):
     """Fichier d'une image de personnage (POP/Cn/NNN.IMG) : largeur, hauteur, puis les pixels (lignes de haut en bas)."""
     return bytes([img.width, img.height]) + vers_octets(reduire(img, methode))

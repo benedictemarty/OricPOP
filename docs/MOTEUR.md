@@ -312,3 +312,13 @@ y sont posées coupées au rectangle (`decor.s` `s_buf` : fenêtre `DB_XL/DB_XR/
 par patch de `p_st`), puis le rectangle est recopié à l'écran d'un coup (noir réduit à la recopie). Les images `bg` sont ensuite rejouées
 en entier à l'écran comme avant, pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 2 Ko est essuyé à l'écran.
 Période mesurée en marchant : 75 000 à 77 000 cycles pour 83 332 de budget (12 images/s) : la marge est étroite.
+
+## E9-1 : le garde (module AUTO)
+
+`AUTO` (2497 octets : intelligence du garde, `CUTCHECK`, création du garde de la salle) n'est plus remplacé par des `rts` : il est assemblé à
+`$F000` (`ABSOLUS` dans `tools/relocate_oric.py`), dans la RAM haute. Les images de l'adversaire (table de personnages 3) sont lues sur la clé
+dans `POP/C3/NNN.IMG`, un jeu par niveau (`images_oric.ecrire_garde`, jeu donné par `chset` de `MISC.S`) : `cle_salles` les réécrit quand le niveau
+change. Effet de bord attendu : au niveau 7, `CUTCHECK` fait passer le prince dans la salle du dessous au départ (comme le portage Neo6502,
+`tests/test_roomtest.py` ligne 1319). `make run_oric LEVEL=1 ROOM=3` fait partir le prince de la salle 3, où se trouve le premier garde.
+Limites : table 5 (cinématiques) non portée ; le jeu d'images n'est pas rechargé au changement de niveau en cours de partie ; sons et épée
+du prince (`KIDSWORD` = 0 au niveau 1) comme avant.

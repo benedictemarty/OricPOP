@@ -63,8 +63,13 @@ def cle_personnages():
 
 
 def cle_salles(niveau, salles):
-    """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue)."""
+    """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue),
+    et POP/C3 : les images de l'adversaire de ce niveau."""
     cle = cle_personnages()
+    marque = cle / "POP/C3/NIVEAU"
+    if not marque.exists() or marque.read_text() != str(niveau):
+        io.ecrire_garde(cle / "POP", niveau)
+        marque.write_text(str(niveau))
     data = room.Data()
     for k in salles:
         f = cle / f"POP/{niveau:02d}{k:02d}.BIN"
@@ -79,11 +84,14 @@ def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
-def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0, salle_apres=0):
+def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0, salle_apres=0, depart=None):
     d = Path(tempfile.mkdtemp(prefix="start-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
     brut = d / "brut.bin"
-    brut.write_bytes((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
+    octets = bytearray((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
+    if depart:      # (salle, bloc, face) de départ du prince, à la place de ceux du niveau
+        octets[2048 + 0x40:2048 + 0x43] = bytes(depart)
+    brut.write_bytes(octets)
     libs, binf, lab = ph.assembler_en_deux(ROOT / "tests/start_test.s",
                              [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}", f"PACE={cadence}", f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}",
                               f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}", f"HARNAIS={ro.HARNAIS}"],
@@ -91,7 +99,7 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
-    e = ph.Emu(cle_salles(niveau, [salle_apres] if salle_apres else []) if dessin else tempfile.mkdtemp(prefix="usb-"))
+    e = ph.Emu(cle_salles(niveau, [k for k in (salle_apres, depart[0] if depart else 0) if k]) if dessin else tempfile.mkdtemp(prefix="usb-"))
     try:
         e.overlay()
         e.cmd(f"load-mem {d / 'zero.bin'} 400")
@@ -103,7 +111,7 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
             e.cmd(f"load-mem {libs} C000")
         e.cmd(f"load-mem {binf} {ro.HARNAIS:X}")
         if dessin:     # fichier d'images de la salle de départ, chargé après (le binaire efface $A000-$BFFF)
-            info = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40:][:1]
+            info = bytes(octets[2048 + 0x40:][:1])
             (d / "images.bin").write_bytes(io.fichier_salle(niveau, info[0], data))
             e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
         e.cmd(f"set PC {lab['debut']:X}")
@@ -309,3 +317,15 @@ def test_la_herse_voisine_de_la_salle_de_depart_descend_et_s_affiche(modules):
     # herse refermée : le treillis occupe les colonnes 0 à 2, des lignes 0 à 50 : au moins 150 pixels allumés de plus que barre seule
     allumes = sum(bin(complet[y * 40 + x] & 0x3F).count("1") for y in range(0, 50) for x in range(0, 3))
     assert allumes > 250, allumes
+
+
+def test_le_garde_du_niveau_1_est_dessine_et_ne_laisse_pas_de_trace(modules):
+    """Salle 3 du niveau 1 (garde au bloc 17) : AUTO crée le garde, ses images (table 3) sont lues sur la clé, l'écran image
+    par image est celui du redessin complet."""
+    data = room.Data()
+    apres, complet, etat, _, flammes = executer(modules, 1, data, dessin=True, trames=40, depart=(3, 11, 0))
+    assert any(p["TAB"] == 3 and p["IMG"] & 0x7F for p in DERNIER_MID), DERNIER_MID
+    def flamme(k):
+        return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+    diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+    assert not diff, (len(diff), diff[:20], etat)
