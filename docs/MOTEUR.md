@@ -292,3 +292,14 @@ ferme donne un écran incrémental différent du redessin complet ; à traiter a
 Avec l'overlay (`$0314 = $80`), Phosphoric expose de la RAM de `$C000` à `$FFEF` (essai : écriture puis relecture par le CPU en six adresses).
 Les bibliothèques gardent `$C000-$DFFF` (8 Ko) ; au-dessus : liste mid précédente `$E008`, tampon d'image `$E040`, fonds sauvegardés
 `$E200-$E7FF` (1536 octets). `$FFF0-$FFFF` (vecteurs) n'est pas utilisé.
+
+## E8-2 : redessin du prince par bandes (`src/bandes.s`)
+
+Sur l'Apple II, `PageFlip` (`SUBS.S:397`) échange deux pages hires : l'image n'est jamais vue à moitié dessinée. L'Oric n'a qu'un écran
+(`$A000`, adresse fixe de l'ULA). Au lieu de tout effacer puis tout redessiner (prince absent ~30 000 cycles), `cmp_draw` traite des
+**bandes de 6 lignes** : pour chaque bande, remise de l'ancien fond, sauvegarde du fond du nouveau rectangle, dessin par `lay` (fenêtre
+`LY_CU/LY_CD`). Deux emplacements de `SLOT` = `$150` octets du tampon peel alternent (ancien fond, nouveau fond).
+Conditions (`oda_cmp_elig`) : au plus un fond sauvegardé, aucun essuyage, aucune flamme sur un fond, et la première entrée non vide de la
+liste mid est l'unique personnage de type 2. Sinon : voie ordinaire. Mesure (`tools/mesure_trames.py 1 40 3 16`) : 14 redessins par
+bandes sur 28 trames, 28 758 cycles chacun, mais une seule bande de 6 lignes est incomplète à la fois. La planche qui tremble (essuyages) reste sur la voie
+ordinaire.

@@ -256,7 +256,16 @@ oda_norm:
         jsr oda_bgdisj              ; C = 1 : aucune image bg ne touche un fond sauvegardé
         bcc oda_n1
         jsr oda_bgl                 ; bg (flammes) d'abord : le prince est encore à l'écran pendant ce temps
-        jsr peel_restore
+        jsr oda_cmp_elig            ; C = 1 : un seul personnage, en tête de la liste mid : redessin par bandes (bandes.s)
+        bcc oda_n2
+        lda #1
+        sta oda_cmp
+        jsr oda_mid
+        lda #0
+        sta oda_cmp
+        jsr oda_memo
+        jmp oda_apres_mid
+oda_n2: jsr peel_restore
         jmp oda_f0
 oda_n1: jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
 oda_wp: jsr oda_wipes
@@ -440,7 +449,10 @@ om_perso:
         lda oda_tab
         jsr oda_charge
         bcc +
-        rts
+        lda oda_cmp                 ; image illisible : l'ancien fond est tout de même remis
+        beq om_nr
+        jmp peel_restore
+om_nr:  rts
 +       lda IMG_BUF
         sta LY_LARG
         lda IMG_BUF+1
@@ -478,12 +490,53 @@ om_param:
         lda oda_ty                  ; type 2 : lay + layrsave (fond sauvegardé avant le dessin)
         and #$7F
         cmp #2
-        bne +
+        bne om_nl
         lda oda_imm                 ; image 2 : le fond sauvegardé est déjà celui de ce personnage
         cmp #2
-        beq +
+        beq om_nl
+        lda oda_cmp                 ; redessin par bandes : remise de l'ancien fond, sauvegarde du nouveau et dessin ensemble
+        bne om_cmp
         jsr peel_save
-+       jmp lay
+om_nl:  jmp lay
+om_cmp: jmp cmp_draw
+
+; C = 1 si le redessin par bandes est possible : au plus un fond sauvegardé, la première entrée non vide de la liste mid est un
+; personnage de type 2 (rien à remettre sous elle) et c'est le seul.
+oda_cmp: .byte 0                    ; 1 pendant ce redessin
+oda_cmp_elig:
+        lda peel_n
+        cmp #2
+        bcs ce_non
+        ldx #1
+ce_l:   cpx POP_midX
+        beq ce_1
+        bcs ce_non
+ce_1:   lda POP_midIMG,x
+        and #$7F
+        beq ce_n
+        lda POP_midTYP,x
+        bpl ce_non
+        and #$7F
+        cmp #2
+        bne ce_non
+ce_2:   inx
+        cpx POP_midX
+        beq ce_3
+        bcs ce_ok
+ce_3:   lda POP_midIMG,x
+        and #$7F
+        beq ce_2
+        lda POP_midTYP,x
+        bpl ce_2
+        and #$7F
+        cmp #2
+        bne ce_2
+ce_non: clc
+        rts
+ce_n:   inx
+        jmp ce_l
+ce_ok:  sec
+        rts
 
 ; Charge l'image X de la table A dans IMG_BUF, sauf si elle y est déjà (préchargée avant l'effacement). Carry = 1 : échec.
 oda_ct: .byte 0

@@ -16,6 +16,7 @@ PREV_BASE = PREVBASE
         .include "../src/changesalle.s"
         .include "../src/decor.s"
         .include "../src/peel.s"
+        .include "../src/bandes.s"
         .include "../src/drawall.s"
         .include "../src/cadence.s"
         .include "../src/clavier.s"

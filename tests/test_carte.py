@@ -28,7 +28,7 @@ def modules():
 def taille_hal(tmp):
     """Taille des bibliothèques de l'Oric, assemblées ensemble."""
     src = tmp / "hal_all.s"
-    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "input_orig", "dessin", "decor", "lay", "loci", "changesalle", "peel", "drawall", "cadence", "clavier", "entree", "frame"))
+    inc = "\n".join(f'.include "{RACINE}/src/{f}.s"' for f in ("zp", "hooks", "input_orig", "dessin", "decor", "lay", "loci", "changesalle", "peel", "bandes", "drawall", "cadence", "clavier", "entree", "frame"))
     # les symboles d'origine (POP_*) et ROOM_IMG viennent du harnais : valeurs factices pour mesurer la taille
     noms = set(re.findall(r"POP_\w+", (RACINE / "src/drawall.s").read_text()))
     noms |= set(re.findall(r"POP_\w+", (RACINE / "src/peel.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/frame.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/entree.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/input_orig.s").read_text()))

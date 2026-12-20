@@ -25,17 +25,15 @@ cm_mul: sta D_T
         lda #0
         sta cm_a
         sta cm_a+1
-        cpx #0
-        beq +
 -       lda cm_a
         clc
         adc D_T
         sta cm_a
-        bcc ++
+        bcc +
         inc cm_a+1
 +       dex
         bne -
-+       rts
+        rts
 
 cmp_draw:
         jsr peel_rect
