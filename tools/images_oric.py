@@ -83,7 +83,7 @@ FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
 CAPACITE = 0xA000 - 0x8E50      # octets réservés au fichier d'images d'une salle (relocate_oric.ROOM_IMG_TAILLE)
 
 
-def images_de_salle(niveau, salle, data=None, bord_herse=True, avec_planche=True):
+def images_de_salle(niveau, salle, data=None, bord_herse=True, avec_planche=True, extras=True):
     """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE).
     BORD_HERSE : ajoute les 8 images de bord de herse (gate8c) quand la salle a une herse sous une case vide."""
     listes = room.build_lists(niveau, salle, data)
@@ -92,6 +92,8 @@ def images_de_salle(niveau, salle, data=None, bord_herse=True, avec_planche=True
     flammes = {(0, f) for f in FLAMMES}
     if images & flammes:
         images |= flammes
+    if not extras:
+        return sorted(images)
     # une herse monte ou descend : sa position, donc l'image demandée, change à chaque image (voir _images_herse) ;
     # ses images sont visibles dans la liste de départ dès qu'elle est dans la vue (même relevée : son pied)
     planche = _images_planche(data)
@@ -140,7 +142,7 @@ def _fichier(niveau, salle, data, methode, bord_herse, planche=True):
     tables = room.bg_tables(data, niveau)
     entrees, zone = [], bytearray()
     # d'abord les images de la liste de départ (les décalages d'en-tête de la liste .LST tiennent sur un octet), puis les autres
-    base = set(images_de_salle(niveau, salle, data, False, False))
+    base = set(images_de_salle(niveau, salle, data, extras=False))
     tous = images_de_salle(niveau, salle, data, bord_herse, planche)
     for table, idx in sorted(base) + sorted(set(tous) - base):
         img = tables[table][idx - 1]

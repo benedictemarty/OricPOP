@@ -63,11 +63,15 @@ def cle_personnages():
 
 
 def cle_salles(niveau, salles):
-    """La clé de test, avec POP/NNSS.BIN des salles demandées (créés au besoin)."""
+    """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue)."""
     cle = cle_personnages()
-    manque = [(niveau, k) for k in salles if not (cle / f"POP/{niveau:02d}{k:02d}.BIN").exists()]
-    if manque:
-        so.ecrire_cle(cle, manque)
+    data = room.Data()
+    for k in salles:
+        f = cle / f"POP/{niveau:02d}{k:02d}.BIN"
+        voulu = io.fichier_salle(niveau, k, data)
+        if not f.exists() or f.read_bytes() != voulu:      # (le jeu ne lit plus les listes .LST : seulement les images)
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(voulu)
     return cle
 
 
