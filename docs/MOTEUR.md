@@ -271,6 +271,18 @@ Mémoire : `ROOM_IMG_TAILLE` = `$A000 - $8E50` (4 528 octets, la liste mid mémo
 Pas fait : `entrance` (fermeture de la porte d'entrée, appelée par la version Neo6502) : aux niveaux 4 et 9 la porte qui se
 ferme donne un écran incrémental différent du redessin complet ; à traiter avec les portes de sortie.
 
+## E7-6 (fait) : planche branlante, prince en mouvement
+- **Planche** : quand une case branlante (LOOSE) tremble, son image change à chaque état ; les 11 images « dessus » et « dessous »
+  et la tranche n'étaient pas dans le fichier de la salle (ignorées : un carré noir). `tools/images_oric.py` les ajoute à toute
+  salle qui a une planche (la salle 5 du niveau 9, trop grosse, s'en passe, comme des bords de herse : elles manqueront là).
+  Les images de la liste de départ viennent d'abord dans l'en-tête (la liste `.LST` code leur décalage sur un octet).
+- **Clignotement du prince en mouvement** : l'image du personnage est lue sur la clé avant l'effacement de l'ancien prince
+  (cache `oda_charge` / `oda_preload`) et les flammes sont dessinées avant l'effacement quand elles ne touchent aucun fond
+  sauvegardé : absence du prince 30 400 cycles par image (36 000 à 41 000 avant), sur une période de 72 000.
+  Reste `peel_restore` 5 500, `peel_save` 5 200, `lay` 18 700.
+- **Mémoire** : bibliothèques `$C000-$D9FA` (6 650 octets), liste mid mémorisée 56 octets en `$DA60`, `IMG_BUF` `$DA98` (372),
+  fonds sauvegardés `$DC10-$DFFF` (1 008 octets) ; images de salle `$8E50-$9FFF` (4 528 octets, pire salle : 4 512).
+
 ## Suite de E6
 - E6.4b : réadresser les 17 modules, porter en NMOS le début de niveau (`level_start` de Neo6502POP : STARTKID, addchars, fast), chargeur de poses, puis dessiner le prince ;
 - E6.4c : boucle `NextFrame`, clavier de l'Oric, prince immobile puis qui marche (E7).

@@ -104,3 +104,24 @@ def test_table_de_personnages(nom):
         if src >= 60:
             assert out >= 1, (nom, k)
             assert abs(out - src * 6 / 7) <= 0.4 * src * 6 / 7, (nom, k, src, out)
+
+
+def test_planche_branlante_toutes_ses_images_dans_le_fichier(data):
+    """Une planche (case branlante) qui tremble change d'image à chaque état : sinon un carré noir apparaît à sa place."""
+    from popdata import level
+    planche = io._images_planche(data)
+    vues = 0
+    for niveau in (1, 2, 3):
+        lvl = level.load(niveau)
+        for r in lvl.rooms:
+            if any(t.piece == 11 for t in r.tiles):
+                presentes = set(io.lire_fichier(io.fichier_salle(niveau, r.number, data)).keys())
+                assert planche <= presentes, (niveau, r.number, sorted(planche - presentes))
+                vues += 1
+    assert vues > 3
+
+
+def test_herse_toutes_ses_images_dans_le_fichier(data):
+    """Niveau 1, salle de départ : la herse voisine (salle 5) se referme, ses images doivent y être."""
+    corps, _ = io._images_herse(data)
+    assert corps <= set(io.lire_fichier(io.fichier_salle(1, 1, data)).keys())

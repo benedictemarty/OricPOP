@@ -250,12 +250,22 @@ oda_rest: jsr oda_idem             ; personnages inchangés depuis la trame pré
 oda_i:  sta oda_imm
         jmp oda_bg
 oda_norm:
-        jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
+        jsr oda_preload             ; l'image du premier personnage est lue sur la clé avant d'effacer l'ancien
+        lda POP_wipeX
+        bne oda_n1
+        jsr oda_bgdisj              ; C = 1 : aucune image bg ne touche un fond sauvegardé
+        bcc oda_n1
+        jsr oda_bgl                 ; bg (flammes) d'abord : le prince est encore à l'écran pendant ce temps
+        jsr peel_restore
+        jmp oda_f0
+oda_n1: jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
 oda_wp: jsr oda_wipes
-oda_bg: ldx #1
+oda_bg: jsr oda_bgl
+        jmp oda_f0
+oda_bgl: ldx #1
 oda_b:  cpx POP_bgX
         beq oda_b1
-        bcs oda_f0
+        bcs oda_bgfin
 oda_b1: stx oda_x
         lda POP_bgX,x
         sta oda_ex
@@ -269,6 +279,7 @@ oda_b1: stx oda_x
         ldx oda_x
         inx
         bne oda_b
+oda_bgfin: rts
 oda_f0: lda oda_imm
         cmp #1
         beq oda_apres_mid
@@ -423,11 +434,11 @@ om_lay: lda oda_ty
         sta LY_IMG+1
         jmp om_param
 om_perso:
-        lda oda_ei                  ; image d'un personnage : lue sur la clé
+        lda oda_ei                  ; image d'un personnage : lue sur la clé (sauf si IMG_BUF la contient déjà)
         and #$7F
         tax
         lda oda_tab
-        jsr charger_image
+        jsr oda_charge
         bcc +
         rts
 +       lda IMG_BUF
@@ -473,6 +484,47 @@ om_param:
         beq +
         jsr peel_save
 +       jmp lay
+
+; Charge l'image X de la table A dans IMG_BUF, sauf si elle y est déjà (préchargée avant l'effacement). Carry = 1 : échec.
+oda_ct: .byte 0
+oda_ci: .byte 0                     ; 0 : IMG_BUF ne contient rien de valable
+oda_charge:
+        cpx oda_ci
+        bne ch_non
+        cmp oda_ct
+        bne ch_non
+        clc                         ; déjà chargée
+        rts
+ch_non: sta oda_ct
+        stx oda_ci
+        jsr charger_image
+        bcc ch_ok
+        lda #0
+        sta oda_ci
+        sec
+ch_ok:  rts
+
+; Précharge l'image du premier personnage de la liste mid (type 2 : image d'une table de personnage).
+oda_preload:
+        ldx POP_midX
+        beq op_fin
+op_l:   lda POP_midTYP,x
+        bpl op_n
+        lda POP_midIMG,x
+        and #$7F
+        beq op_n
+        pha
+        lda POP_midTAB,x
+        tax
+        pla
+        stx oda_t
+        tax
+        lda oda_t
+        jmp oda_charge
+op_n:   dex
+        bne op_l
+op_fin: rts
+oda_t:  .byte 0
 
 ; Cherche l'image A (bit 7 = table) dans l'en-tête du fichier de la salle : carry = 0 et D_HDR sur son en-tête.
 oda_cherche:

@@ -83,7 +83,7 @@ FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
 CAPACITE = 0xA000 - 0x8E50      # octets réservés au fichier d'images d'une salle (relocate_oric.ROOM_IMG_TAILLE)
 
 
-def images_de_salle(niveau, salle, data=None, bord_herse=True):
+def images_de_salle(niveau, salle, data=None, bord_herse=True, avec_planche=True):
     """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE).
     BORD_HERSE : ajoute les 8 images de bord de herse (gate8c) quand la salle a une herse sous une case vide."""
     listes = room.build_lists(niveau, salle, data)
@@ -94,6 +94,9 @@ def images_de_salle(niveau, salle, data=None, bord_herse=True):
         images |= flammes
     # une herse monte ou descend : sa position, donc l'image demandée, change à chaque image (voir _images_herse) ;
     # ses images sont visibles dans la liste de départ dès qu'elle est dans la vue (même relevée : son pied)
+    planche = _images_planche(data)
+    if avec_planche and _a_une_planche(niveau, salle):
+        images |= planche              # une planche (case branlante) tremble : une image par état, toutes nécessaires
     herse, bord = _images_herse(data)
     if images & (herse | bord):
         images |= herse
@@ -110,20 +113,36 @@ def _images_herse(data):
     return corps, bord
 
 
+def _images_planche(data):
+    """Images d'une planche branlante (LOOSE) : dessus (loosea), dessous (loosed), tranche (looseb)."""
+    ids = [data.t["loosea"][k] for k in range(11)] + [data.t["loosed"][k] for k in range(11)] + [data.c["looseb"]]
+    return {(i >> 7, i & 0x7F) for i in ids}
+
+
+def _a_une_planche(niveau, salle):
+    """Une planche branlante (LOOSE = 11) est-elle dans la salle ? Au repos elle a l'image d'un sol : seule la case la révèle."""
+    from popdata import level
+    return any(t.piece == 11 for t in level.load(niveau).room(salle).tiles)
+
+
 def fichier_salle(niveau, salle, data=None, methode="diffusion"):
-    """Contenu du fichier d'images de la salle."""
+    """Contenu du fichier d'images de la salle. Si la salle est trop grosse pour la mémoire (niveau 9 salle 5), on retire
+    d'abord les images de bord de herse, puis celles de la planche branlante (elles manqueront quand ces pièces bougent)."""
     data = data or room.Data()
-    complet = _fichier(niveau, salle, data, methode, True)
-    if len(complet) <= CAPACITE:
-        return complet
-    # trop gros pour la mémoire (niveau 9 salle 5) : sans les images de bord de herse (le bord d'une herse manque quand elle bouge)
-    return _fichier(niveau, salle, data, methode, False)
+    for bord, planche in ((True, True), (False, True), (False, False)):
+        f = _fichier(niveau, salle, data, methode, bord, planche)
+        if len(f) <= CAPACITE:
+            break
+    return f
 
 
-def _fichier(niveau, salle, data, methode, bord_herse):
+def _fichier(niveau, salle, data, methode, bord_herse, planche=True):
     tables = room.bg_tables(data, niveau)
     entrees, zone = [], bytearray()
-    for table, idx in images_de_salle(niveau, salle, data, bord_herse):
+    # d'abord les images de la liste de départ (les décalages d'en-tête de la liste .LST tiennent sur un octet), puis les autres
+    base = set(images_de_salle(niveau, salle, data, False, False))
+    tous = images_de_salle(niveau, salle, data, bord_herse, planche)
+    for table, idx in sorted(base) + sorted(set(tous) - base):
         img = tables[table][idx - 1]
         octets = vers_octets(reduire(img, methode))
         entrees.append((table, idx, img.width, img.height, len(zone)))

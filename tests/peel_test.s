@@ -28,7 +28,7 @@ ROOM_IMG = $8E50
         .include "../src/peel.s"
         .include "../src/drawall.s"
 
-        * = $DB00
+        * = $D900
 debut:  sei
         cld
         ldx #$FF
