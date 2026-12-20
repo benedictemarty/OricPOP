@@ -303,3 +303,12 @@ Conditions (`oda_cmp_elig`) : au plus un fond sauvegardé, aucun essuyage, aucun
 liste mid est l'unique personnage de type 2. Sinon : voie ordinaire. Mesure (`tools/mesure_trames.py 1 40 3 16`) : 14 redessins par
 bandes sur 28 trames, 28 758 cycles chacun, mais une seule bande de 6 lignes est incomplète à la fois. La planche qui tremble (essuyages) reste sur la voie
 ordinaire.
+
+## E8-3 : essuyages composés hors écran (planche qui tremble, flammes)
+
+Avant : tous les rectangles essuyés étaient remplis de noir à l'écran, puis les images `bg` redessinées par-dessus (noir visible 6 000 à
+8 000 cycles). Maintenant (`oda_wcomp`, `drawall.s`) : pour chaque rectangle, `WBUF` (`$E800`, 2 Ko) est rempli de noir, les images `bg`
+y sont posées coupées au rectangle (`decor.s` `s_buf` : fenêtre `DB_XL/DB_XR/DB_TOP/DB_BOT`, destination redirigée, pas de ligne `DB_W`
+par patch de `p_st`), puis le rectangle est recopié à l'écran d'un coup (noir réduit à la recopie). Les images `bg` sont ensuite rejouées
+en entier à l'écran comme avant, pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 2 Ko est essuyé à l'écran.
+Période mesurée en marchant : 75 000 à 77 000 cycles pour 83 332 de budget (12 images/s) : la marge est étroite.

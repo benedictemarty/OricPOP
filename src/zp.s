@@ -49,3 +49,5 @@ LY_AS   = $E8               ; mode sensible à la zone couverte
 LY_KB   = $E9               ; fin exclue de la boucle rapide
 LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
+
+WBUF    = $E800             ; tampon de composition hors écran des rectangles essuyés (2 Ko, drawall.s oda_wcomp)

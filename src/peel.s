@@ -286,6 +286,16 @@ pw_l:   cpx POP_wipeX
         beq +
         bcs pw_fin
 +       stx pw_i
+        jsr pw_rect
+        bcc pw_suiv
+        jsr pw_fill
+pw_suiv: ldx pw_i
+        inx
+        bne pw_l
+pw_fin: rts
+
+; Rectangle de l'essuyage X : pl_xl, pl_xr, pl_top, pl_bot, D_LARG ; C = 1 s'il n'est pas vide. Perd A.
+pw_rect:
         lda POP_wipeY,x         ; bas = YCO + 1 ; haut = bas - hauteur (0 si négatif) ; bas borné à 192
         clc
         adc #1
@@ -311,14 +321,21 @@ pw_sat: lda #40
 pw_xr:  sta pl_xr
         lda pl_xl
         cmp pl_xr
-        bcs pw_suiv
+        bcs pr_vide
         lda pl_top
         cmp pl_bot
-        bcs pw_suiv
+        bcs pr_vide
         lda pl_xr
         sec
         sbc pl_xl
         sta D_LARG
+        sec
+        rts
+pr_vide: clc
+        rts
+
+; Remplit de noir ($40) le rectangle pl_* à l'écran. Perd A, X, Y.
+pw_fill:
         ldx pl_top
 pw_lig: lda ylo,x
         clc
@@ -336,7 +353,4 @@ pw_lig: lda ylo,x
         inx
         cpx pl_bot
         bne pw_lig
-pw_suiv: ldx pw_i
-        inx
-        bne pw_l
-pw_fin: rts
+        rts

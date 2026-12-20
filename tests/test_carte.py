@@ -52,6 +52,7 @@ def blocs(modules, tmp):
           ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
           ("liste mid précédente", ro.PREV_BASE, ro.PREV_TAILLE),
           ("tampon d'une image de personnage", ro.IMG_BUF, 372),
+          ("tampon de composition (WBUF)", 0xE800, 0x800),
           ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]
     return b

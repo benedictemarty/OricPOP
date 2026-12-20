@@ -66,6 +66,11 @@ s_cp2:  dec D_T
         bne s_cp
         lda #0
 s_haut: tax                 ; X = ligne du haut
+        lda DB_ON
+        beq s_nrm
+        jmp s_buf
+s_nrm:  lda #LIGNE
+        sta p_st+1
         lda ylo,x
         ldy #1
         clc
@@ -81,7 +86,7 @@ s_haut: tax                 ; X = ligne du haut
         bcc s_lg
         lda D_PAS
 s_lg:   sta D_LARG
-        ldy #3
+s_mode: ldy #3
         lda (D_LST),y       ; mode
         tax
         lda mode_a,x
@@ -103,6 +108,119 @@ s_n:    dec D_N
         beq s_fin
         jmp s_ent
 s_fin:  rts
+
+; Composition hors écran (drawall.s oda_wcomp) : l'image est coupée à la fenêtre [DB_XL, DB_XR) x [DB_TOP, DB_BOT) et posée dans le
+; tampon WBUF (DB_W octets par ligne, première ligne = DB_TOP). Entrée : X = ligne du haut de l'image (déjà coupée en haut),
+; D_HAUT, D_PAS, D_SRC réglés comme pour l'écran. Rejoint s_mode, ou s_suiv si rien ne tombe dans la fenêtre.
+DB_ON:  .byte 0
+DB_XL:  .byte 0
+DB_XR:  .byte 0
+DB_TOP: .byte 0
+DB_BOT: .byte 0
+DB_W:   .byte 0
+sb_ro:  .byte 0
+sb_x0:  .byte 0
+sb_skip: jmp s_suiv
+s_buf:  txa
+        sec
+        sbc DB_TOP
+        bcs sb_ro1              ; l'image commence dans la fenêtre ou en dessous
+        eor #$FF                ; lignes coupées en haut de la fenêtre
+        adc #1
+        sta D_T
+        cmp D_HAUT
+        bcs sb_skip
+        lda D_HAUT
+        sec
+        sbc D_T
+        sta D_HAUT
+sb_c:   lda D_SRC
+        clc
+        adc D_PAS
+        sta D_SRC
+        bcc +
+        inc D_SRC+1
++       dec D_T
+        bne sb_c
+        lda #0
+sb_ro1: sta sb_ro               ; ligne de la fenêtre où l'image commence
+        lda DB_BOT
+        sec
+        sbc DB_TOP
+        sec
+        sbc sb_ro               ; lignes restantes dans la fenêtre
+        bcc sb_skip
+        beq sb_skip
+        cmp D_HAUT
+        bcs +
+        sta D_HAUT
++       ldy #1                  ; colonnes : largeur utile à l'écran, puis découpe à gauche et à droite
+        lda (D_LST),y
+        sta sb_x0
+        lda #LIGNE
+        sec
+        sbc sb_x0
+        bcc sb_sk2
+        cmp D_PAS
+        bcc +
+        lda D_PAS
++       sta D_LARG
+        lda sb_x0
+        cmp DB_XL
+        bcs sb_g
+        lda DB_XL               ; coupe à gauche : d colonnes
+        sec
+        sbc sb_x0
+        cmp D_LARG
+        bcs sb_sk2
+        sta D_T
+        lda D_LARG
+        sec
+        sbc D_T
+        sta D_LARG
+        lda D_SRC
+        clc
+        adc D_T
+        sta D_SRC
+        bcc +
+        inc D_SRC+1
++       lda DB_XL
+        sta sb_x0
+sb_g:   lda DB_XR
+        sec
+        sbc sb_x0
+        bcc sb_sk2
+        beq sb_sk2
+        cmp D_LARG
+        bcs +
+        sta D_LARG
++       lda #<WBUF              ; destination : WBUF + ligne x DB_W + (colonne - DB_XL)
+        sta D_DST
+        lda #>WBUF
+        sta D_DST+1
+        ldx sb_ro
+        beq sb_d
+sb_l:   lda D_DST
+        clc
+        adc DB_W
+        sta D_DST
+        bcc +
+        inc D_DST+1
++       dex
+        bne sb_l
+sb_d:   lda sb_x0
+        sec
+        sbc DB_XL
+        clc
+        adc D_DST
+        sta D_DST
+        bcc +
+        inc D_DST+1
++       lda DB_W
+        sta p_st+1
+        jmp s_mode
+sb_sk2: jmp s_suiv
+
 
 ; D_DAT = D_IMG + 1 + 6 * n : début des pixels du fichier d'images (n images, 6 octets d'en-tête chacune)
 s_dat:  ldy #0
@@ -143,7 +261,7 @@ p_b:    ora #$00            ; patché : and (D_DST),y / ora (D_DST),y / ora #0
         inc D_SRC+1
 +       clc
         lda D_DST
-        adc #LIGNE
+p_st:   adc #LIGNE          ; (opérande patché : LIGNE à l'écran, largeur du tampon en composition)
         sta D_DST
         bcc +
         inc D_DST+1

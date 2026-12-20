@@ -268,6 +268,8 @@ oda_norm:
 oda_n2: jsr peel_restore
         jmp oda_f0
 oda_n1: jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
+        jsr oda_wcomp               ; rectangles essuyés composés hors écran puis posés d'un coup (C = 1) ; le reste de bg suit
+        bcs oda_bg
 oda_wp: jsr oda_wipes
 oda_bg: jsr oda_bgl
         jmp oda_f0
@@ -619,4 +621,114 @@ oc_n2:  dec D_N
 oc_non: sec
         rts
 oc_ok:  clc
+        rts
+
+; ---------------------------------------------------------------------------------------------------------
+; Essuyages sans trou noir : pour chaque rectangle essuyé, les images bg sont posées dans WBUF (sur du noir), coupées au rectangle
+; (decor.s s_buf), puis le rectangle est recopié à l'écran d'un coup. Les images bg sont ensuite rejouées en entier à l'écran
+; (comme avant) pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 2 Ko est essuyé à l'écran.
+; Sortie : C = 1 si les essuyages sont faits.
+wc_i:   .byte 0
+wc_a:   .word 0
+oda_wcomp:
+        lda POP_wipeX
+        bne wc_0
+        jmp wc_non
+wc_0:   ldx #1
+wc_l:   cpx POP_wipeX
+        beq wc_p
+        bcc wc_p
+        jmp wc_ok
+wc_p:   stx wc_i
+        jsr pw_rect
+        bcs wc_y
+        jmp wc_n
+wc_y:
+        lda pl_xl
+        sta DB_XL
+        lda pl_xr
+        sta DB_XR
+        lda pl_top
+        sta DB_TOP
+        lda pl_bot
+        sta DB_BOT
+        lda D_LARG
+        sta DB_W
+        lda #0                      ; aire = largeur x hauteur
+        sta wc_a
+        sta wc_a+1
+        lda pl_bot
+        sec
+        sbc pl_top
+        tax
+-       lda wc_a
+        clc
+        adc DB_W
+        sta wc_a
+        bcc +
+        inc wc_a+1
++       dex
+        bne -
+        lda wc_a+1
+        cmp #8
+        bcc wc_c
+        jsr pw_fill                 ; trop grand : essuyé à l'écran
+        jmp wc_n
+wc_c:   lda #<WBUF                  ; tampon noir
+        sta D_DST
+        lda #>WBUF
+        sta D_DST+1
+        ldy #0
+        lda #$40
+        ldx wc_a+1
+        beq wc_f2
+wc_f1:  sta (D_DST),y
+        iny
+        bne wc_f1
+        inc D_DST+1
+        dex
+        bne wc_f1
+wc_f2:  cpy wc_a
+        beq wc_f3
+        sta (D_DST),y
+        iny
+        jmp wc_f2
+wc_f3:  lda #1                      ; images bg coupées au rectangle, posées dans le tampon
+        sta DB_ON
+        jsr oda_bgl
+        lda #0
+        sta DB_ON
+        lda #<WBUF                  ; tampon -> écran
+        sta D_SRC
+        lda #>WBUF
+        sta D_SRC+1
+        ldx DB_TOP
+wc_r:   lda ylo,x
+        clc
+        adc DB_XL
+        sta D_DST
+        lda yhi,x
+        adc #0
+        sta D_DST+1
+        ldy #0
+-       lda (D_SRC),y
+        sta (D_DST),y
+        iny
+        cpy DB_W
+        bne -
+        lda D_SRC
+        clc
+        adc DB_W
+        sta D_SRC
+        bcc +
+        inc D_SRC+1
++       inx
+        cpx DB_BOT
+        bne wc_r
+wc_n:   ldx wc_i
+        inx
+        jmp wc_l
+wc_ok:  sec
+        rts
+wc_non: clc
         rts

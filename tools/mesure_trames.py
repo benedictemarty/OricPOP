@@ -49,7 +49,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
         e.cmd(f"set PC {lab['debut']:X}")
         # on s'arrête à chaque début d'image, à chaque remise du fond et à chaque fin du dessin des personnages
         ident = {}
-        for nom in ("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_draw", "fin"):
+        for nom in ("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_draw", "oda_wcomp", "fin"):
             ident[nom] = int(re.search(r"id=(\d+)", e.cmd(f"break {lab[nom]:X}") if nom in lab else e.cmd(f"break {lab[nom]:X}")).group(1))
         journal = []
         for _ in range(trames * 6 + 10):
@@ -91,6 +91,7 @@ if __name__ == "__main__":
             bandes.append(c - cur)
             cur = None
     bandes.sort()
+    print("essuyages composés hors écran :", sum(1 for pc, c in j if pc == lab["oda_wcomp"]))
     print("redessins par bandes :", len(bandes), "médiane", bandes[len(bandes) // 2] if bandes else 0, "cycles")
     cur = None
     ordre = ("peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid")
