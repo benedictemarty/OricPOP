@@ -196,6 +196,8 @@ ps_rien: rts
 
 ; Remet à l'écran les fonds sauvegardés, du dernier au premier, puis vide le tampon.
 peel_restore:
+        lda #0
+        sta cm_pv               ; les fonds ne sont plus ceux d'un redessin par bandes (bandes.s)
         lda peel_n
         bne pr_deb
         jmp pr_fin

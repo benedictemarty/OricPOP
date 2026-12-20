@@ -336,3 +336,12 @@ tampon d'image `$E140`, peel `$E300-$EAFF`, `WBUF` `$EB00` (1280 octets), `AUTO`
 Mesure (niveau 1, salle 3, prince qui court vers le garde) : 174 000 cycles par image contre 151 000 sans les bandes (le prince, l'épée et le
 garde sont redessinés tous les trois ; la logique d'`AUTO` pèse ~65 000). Le jeu y tourne donc à ~6 images/s, contre 12 prévues :
 piste suivante, ne pas redessiner un personnage identique à la trame précédente et sans recouvrement.
+
+### E9-3 : personnages immobiles non redessinés
+
+Dans le redessin par bandes, un personnage identique à celui de la trame précédente (mêmes paramètres `LY_*`, emplacement d'image non relu)
+et qui ne recouvre aucun rectangle (ancien ou nouveau) d'un personnage qui bouge reste à l'écran tel quel : ni remis, ni sauvegardé, ni dessiné ; son
+fond sauvegardé est recopié dans la nouvelle moitié du tampon (`cm_statiques`, `cm_recopie`). Les personnages immobiles qui se recouvrent
+entre eux (garde et épée) restent immobiles ensemble. Mesure (garde immobile, prince qui s'éloigne) : dessin 112 000 -> 62 000 cycles.
+Les trames où une flamme de torche touche un fond sauvegardé (prince près d'une torche) restent sur la voie ordinaire (~85 000 cycles).
+Carte révisée : bibliothèques `$C000-$E2EF`, liste précédente `$E408`, tampon d'image `$E440`, peel `$E600-$EDFF`, `WBUF` `$EE00` (512 octets).

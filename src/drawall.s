@@ -596,7 +596,7 @@ oc_ok:  clc
 ; ---------------------------------------------------------------------------------------------------------
 ; Essuyages sans trou noir : pour chaque rectangle essuyé, les images bg sont posées dans WBUF (sur du noir), coupées au rectangle
 ; (decor.s s_buf), puis le rectangle est recopié à l'écran d'un coup. Les images bg sont ensuite rejouées en entier à l'écran
-; (comme avant) pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 2 Ko est essuyé à l'écran.
+; (comme avant) pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 512 octets est essuyé à l'écran.
 ; Sortie : C = 1 si les essuyages sont faits.
 wc_i:   .byte 0
 wc_a:   .word 0
@@ -640,7 +640,7 @@ wc_y:
 +       dex
         bne -
         lda wc_a+1
-        cmp #5
+        cmp #2
         bcc wc_c
         jsr pw_fill                 ; trop grand : essuyé à l'écran
         jmp wc_n

@@ -15,6 +15,7 @@ import relocate_oric as ro  # noqa: E402
 import test_start as ts  # noqa: E402
 
 
+SONDE_EN = "oda_wp"
 SONDE = None      # fonction (emulateur, modules, test_start) appelée à chaque passage en `oda_wp` (essais)
 
 
@@ -62,7 +63,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
             pc = int(re.search(r"pc=([0-9A-Fa-f]+)", r).group(1), 16)
             cyc = int(re.search(r"cycles=(\d+)", r).group(1))
             journal.append((pc, cyc))
-            if SONDE and pc == lab["oda_wp"]:
+            if SONDE and pc == lab[SONDE_EN]:
                 SONDE(e, modules, ts)
             if pc == lab["fin"]:
                 break

@@ -6,7 +6,7 @@
         * = $C000
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
-PEEL_FIN = $EB00
+PEEL_FIN = $EE00
 PREV_BASE = PREVBASE
         .include "../src/hooks.s"
         .include "../src/input_orig.s"

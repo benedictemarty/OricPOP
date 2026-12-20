@@ -50,5 +50,5 @@ LY_KB   = $E9               ; fin exclue de la boucle rapide
 LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
 
-WBUF    = $EB00             ; tampon de composition hors écran des rectangles essuyés (1280 octets, drawall.s oda_wcomp)
+WBUF    = $EE00             ; tampon de composition hors écran des rectangles essuyés (512 octets, drawall.s oda_wcomp)
 SLOTS   = $FA00             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)

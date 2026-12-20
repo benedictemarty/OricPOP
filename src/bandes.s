@@ -22,6 +22,11 @@ cm_s:    .fill 36 + 6 * ME
 en_ly:   .fill 12 * ME          ; LY_IMG .. LY_CD de chaque personnage
 en_top:  .fill ME
 en_bot:  .fill ME
+en_st:   .fill 8                ; 1 : personnage identique à la trame précédente, sans recouvrement : ni remis, ni redessiné
+en_prev: .fill 12 * ME          ; paramètres de la trame précédente
+sl_chg:  .fill ME               ; 1 : emplacement relu cette trame
+cm_pk:   .byte 0                ; personnages de la trame précédente
+cm_pv:   .byte 0                ; 1 : la trame précédente était faite par bandes (peel_tab concorde avec en_prev)
 sl_img:  .fill ME               ; image présente dans chaque emplacement (0 : aucune)
 sl_tab:  .fill ME
 sl_lo:   .byte <SLOTS, <(SLOTS + SL_SZ), <(SLOTS + 2 * SL_SZ), <(SLOTS + 3 * SL_SZ)
@@ -37,6 +42,7 @@ cm_l1:   .byte 0
 cm_um:   .byte 0
 cm_dir:  .byte 0
 cm_j:    .byte 0
+cm_ch:   .byte 0
 cm_x:    .byte 0
 cm_y:    .byte 0
 
@@ -66,7 +72,9 @@ cm_slot:
         lda oda_tab
         cmp sl_tab,x
         beq cs_ok
-cs_l:   lda sl_lo,x
+cs_l:   lda #1
+        sta sl_chg,x
+        lda sl_lo,x
         sta ci_dst
         lda sl_hi,x
         sta ci_dst+1
@@ -134,7 +142,34 @@ cm_store:
         iny
         cpy #12
         bne -
+        ldx cm_k                    ; identique à la trame précédente (même image, mêmes paramètres) ?
+        lda #0
+        sta en_st,x
+        lda cm_pv
+        beq st_fin
+        cpx cm_pk
+        bcs st_fin
+        lda sl_chg,x
+        bne st_fin
+        lda cm_k
+        asl
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax
+        ldy #12
+-       lda en_ly,x
+        cmp en_prev,x
+        bne st_fin
+        inx
+        dey
+        bne -
         ldx cm_k
+        lda #1
+        sta en_st,x
+st_fin: ldx cm_k
         lda pl_top
         sta en_top,x
         lda pl_bot
@@ -179,6 +214,14 @@ cmp_frame:
         lda #0
         sta cm_k
         sta cm_bad
+        ldx #7
+-       sta en_st,x
+        dex
+        bpl -
+        ldx #ME - 1
+-       sta sl_chg,x
+        dex
+        bpl -
         sta cm_tot
         sta cm_tot+1
         lda #1
@@ -316,26 +359,31 @@ cf_p:   lda cm_j
         lda cm_j
         cmp cm_k
         bcc cf_p
+        jsr cm_statiques
         lda #255                    ; bandes de min(hauts) à max(bas)
         sta cm_l0
         lda #0
         sta cm_um
         ldx #0
-cf_m:   lda en_top,x
+cf_m:   lda en_st,x
+        bne cf_ms
+        lda en_top,x
         cmp cm_l0
-        bcs +
+        bcs cf_m2
         sta cm_l0
-+       lda en_bot,x
+cf_m2:  lda en_bot,x
         cmp cm_um
-        bcc +
+        bcc cf_ms
         sta cm_um
-+       inx
+cf_ms:  inx
         cpx cm_k
         bcc cf_m
         lda peel_n
         beq cf_b
         ldx #0
-cf_q:   txa
+cf_q:   lda en_st,x
+        bne cf_qs
+        txa
         asl
         sta D_T
         asl
@@ -348,9 +396,9 @@ cf_q:   txa
         sta cm_l0
 +       lda cm_s+3,y
         cmp cm_um
-        bcc +
+        bcc cf_qs
         sta cm_um
-+       inx
+cf_qs:  inx
         cpx peel_n
         bcc cf_q
 cf_b:   lda cm_l0                   ; --- une bande [l0, l1)
@@ -388,7 +436,10 @@ cf_e:   lda cm_j
         tax
         sec
         jsr cm_band
-        ldx cm_j                    ; fenêtre : [max(haut, l0), min(bas, l1))
+        ldx cm_j
+        lda en_st,x
+        bne cf_f
+                                    ; fenêtre : [max(haut, l0), min(bas, l1))
         lda en_top,x
         cmp cm_l0
         bcs +
@@ -462,6 +513,15 @@ cf_t:   stx cm_j
         inx
         cpx cm_k
         bcc cf_t
+        ldx #12 * ME - 1            ; paramètres mémorisés pour la trame suivante
+-       lda en_ly,x
+        sta en_prev,x
+        dex
+        bpl -
+        lda cm_k
+        sta cm_pk
+        lda #1
+        sta cm_pv
         lda cm_k
         sta peel_n
         lda cm_new
@@ -476,11 +536,187 @@ cf_t:   stx cm_j
 
 ; Les images des emplacements sont oubliées (changement de salle ou de niveau : les fichiers peuvent différer).
 cm_inval:
+        lda #0
+        sta cm_pv
         ldx #ME - 1
         lda #0
 -       sta sl_img,x
         dex
         bpl -
+        rts
+
+; Rectangles des structures X et Y de cm_s : C = 1 s'ils se recouvrent.
+cm_isect:
+        lda cm_s,x
+        clc
+        adc cm_s+1,x
+        cmp cm_s,y
+        bcc ci_non
+        beq ci_non
+        lda cm_s,y
+        clc
+        adc cm_s+1,y
+        cmp cm_s,x
+        bcc ci_non
+        beq ci_non
+        lda cm_s+3,x
+        cmp cm_s+2,y
+        bcc ci_non
+        beq ci_non
+        lda cm_s+3,y
+        cmp cm_s+2,x
+        bcc ci_non
+        beq ci_non
+        sec
+        rts
+ci_non: clc
+        rts
+
+; Personnages identiques à la trame précédente : s'ils ne recouvrent aucun autre rectangle (anciens ou nouveaux), ils restent à
+; l'écran tels quels ; leur fond sauvegardé est simplement recopié dans la nouvelle moitié du tampon. (Les structures sont prêtes :
+; lignes de début intactes.) Les structures de ces personnages sont désactivées (ligne de début = ligne de fin).
+cm_statiques:
+        lda peel_n                  ; les anciens fonds suivent les personnages de la trame précédente, dans l'ordre
+        cmp cm_pk
+        beq sx_rep
+        ldx #7
+        lda #0
+-       sta en_st,x
+        dex
+        bpl -
+sx_rep: lda #0                      ; un personnage ne reste immobile que s'il ne recouvre aucun personnage qui bouge (anciens ou
+        sta cm_ch                   ; nouveaux rectangles) : on retire les autres jusqu'à ce que cela ne change plus
+        sta cm_j
+sx_k:   ldx cm_j
+        cpx cm_k
+        bcc sx_k1
+        jmp sx_fin
+sx_k1:          lda en_st,x
+        beq sx_nk
+        lda cm_j                    ; structure du nouveau rectangle de ce personnage : 36 + 6 x k
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        sta cm_x
+        lda #0
+        sta cm_y                    ; nouveaux rectangles des personnages qui bougent
+sx_m:   lda cm_y
+        cmp cm_k
+        bcs sx_o
+        cmp cm_j
+        beq sx_mn
+        tax
+        lda en_st,x
+        bne sx_mn
+        txa
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        tay
+        ldx cm_x
+        jsr cm_isect
+        bcs sx_perd
+sx_mn:  inc cm_y
+        bne sx_m
+sx_o:   lda #0                      ; anciens rectangles des personnages qui bougent
+        sta cm_y
+sx_oo:  lda cm_y
+        cmp peel_n
+        bcs sx_nk
+        cmp cm_j
+        beq sx_on
+        tax
+        lda en_st,x
+        bne sx_on
+        txa
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tay
+        ldx cm_x
+        jsr cm_isect
+        bcs sx_perd
+sx_on:  inc cm_y
+        bne sx_oo
+sx_perd: ldx cm_j
+        lda #0
+        sta en_st,x
+        inc cm_ch
+sx_nk:  inc cm_j
+        jmp sx_k
+sx_fin: lda cm_ch
+        beq sx_cp
+        jmp sx_rep
+sx_cp:          lda #0                      ; fonds des personnages immobiles recopiés, structures désactivées
+        sta cm_j
+sx_c:   ldx cm_j
+        cpx cm_k
+        bcs sx_end
+        lda en_st,x
+        beq +
+        jsr cm_recopie
++       inc cm_j
+        jmp sx_c
+sx_end: rts
+
+; Fond du personnage immobile cm_j : de l'ancienne moitié vers la nouvelle ; ses deux structures n'ont plus de lignes à traiter.
+cm_recopie:
+        lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax                         ; X = 6 x j (ancien)
+        adc #36                     ; (retenue effacée par le asl du dessus)
+        tay                         ; Y = 36 + 6 x j (nouveau)
+        lda cm_s+4,x
+        sta D_SRC
+        lda cm_s+5,x
+        sta D_SRC+1
+        lda cm_s+4,y
+        sta D_DST
+        lda cm_s+5,y
+        sta D_DST+1
+        sty cm_y
+        stx cm_x
+        lda cm_s+3,y
+        sec
+        sbc cm_s+2,y
+        tax
+        lda cm_s+1,y
+        jsr cm_mul                  ; cm_a = octets du fond
+        ldy #0
+        ldx cm_a+1
+        beq cr_r
+cr_p:   lda (D_SRC),y
+        sta (D_DST),y
+        iny
+        bne cr_p
+        inc D_SRC+1
+        inc D_DST+1
+        dex
+        bne cr_p
+cr_r:   cpy cm_a
+        beq cr_f
+        lda (D_SRC),y
+        sta (D_DST),y
+        iny
+        jmp cr_r
+cr_f:   ldx cm_x                    ; désactivation : ligne de début = ligne de fin
+        lda cm_s+3,x
+        sta cm_s+2,x
+        ldy cm_y
+        lda cm_s+3,y
+        sta cm_s+2,y
         rts
 
 ; cm_a += A x X (X >= 1)
