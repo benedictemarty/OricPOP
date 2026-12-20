@@ -1,7 +1,7 @@
-; E7-2 : cadence du jeu, 12 images par seconde (83 332 cycles à 1 MHz), par le temporisateur T2 du VIA 6522, sans interruption.
+; E7-2 : cadence du jeu, 8 images par seconde (125 000 cycles à 1 MHz ; 12 images par seconde étaient hors de portée avec le garde), par le temporisateur T2 du VIA 6522, sans interruption.
 ; T2 décompte librement (de $FFFF vers 0, puis il repart de $FFFF : son drapeau reste levé après le premier passage par 0).
 ; `oric_cadence_init` le lance au début de l'image ; `oric_cadence`, en fin d'image, en déduit le travail W de l'image
-; (65 535 - compteur, + 65 536 si le drapeau est levé : valable jusqu'à 131 000 cycles), attend ce qui manque pour atteindre
+; (65 535 - compteur, + 65 536 par passage de T2 par 0, comptés par oric_tick dans la boucle des bandes puis ici avec le drapeau), attend ce qui manque pour atteindre
 ; 83 332 - CAD_K cycles (en une ou deux attentes de T2 en mode chronomètre), puis relance T2 pour l'image suivante.
 ; Un travail plus long que la période n'est pas rattrapé (pas d'attente).
 
@@ -9,9 +9,10 @@ VIA_ACR  = $030B
 VIA_IFR  = $030D
 VIA_T2CL = $0308
 VIA_T2CH = $0309
-CAD_P    = 83332 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
+CAD_P    = 125000 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
 
 cad_f:  .byte 0
+cad_w:  .byte 0         ; passages de T2 par 0 déjà comptés (oric_tick)
 cad_h:  .byte 0
 cad_l:  .byte 0
 cad_r0: .byte 0
@@ -22,10 +23,21 @@ oric_cadence_init:
         lda #0
         sta VIA_ACR             ; T2 en mode chronomètre
 oc_lance:
+        lda #0
+        sta cad_w
         lda #$FF
         sta VIA_T2CL            ; (écriture : latch bas)
         sta VIA_T2CH            ; charge $FFFF et lance, drapeau effacé
         rts
+
+; À appeler au moins une fois par 65 000 cycles : compte les passages de T2 par 0 (la lecture du compteur efface le drapeau).
+oric_tick:
+        lda VIA_IFR
+        and #$20
+        beq +
+        lda VIA_T2CL
+        inc cad_w
++       rts
 
 oric_cadence:
         lda VIA_IFR             ; T2 est-il déjà passé par 0 ? (bit 5)
@@ -54,9 +66,16 @@ oc_lis: lda VIA_T2CH            ; lecture cohérente du compteur
         lda #<(CAD_P >> 16)
         sbc #0
         sta cad_r2
-        lda cad_f
-        beq oc_pos
-        dec cad_r2
+        lda cad_w                   ; passages comptés + drapeau restant
+        ldx cad_f
+        beq oc_pw
+        clc
+        adc #1
+oc_pw:  sta cad_f
+        lda cad_r2
+        sec
+        sbc cad_f
+        sta cad_r2
 oc_pos: lda cad_r2
         bmi oc_fin              ; en retard : pas d'attente
 oc_att: lda cad_r2

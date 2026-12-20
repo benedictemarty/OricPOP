@@ -416,7 +416,8 @@ cf_q:   lda en_st,x
 cf_qs:  inx
         cpx peel_n
         bcc cf_q
-cf_b:   lda cm_l0                   ; --- une bande [l0, l1)
+cf_b:   jsr oric_tick               ; compte les passages de T2 par 0 (cadence.s)
+        lda cm_l0                   ; --- une bande [l0, l1)
         clc
         adc #BANDE
         bcs +

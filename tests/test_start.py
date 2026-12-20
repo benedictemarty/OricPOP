@@ -277,16 +277,16 @@ def test_scene_immobile_ne_redessine_pas_le_prince(modules):
     assert not [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
 
 
-def test_cadence_douze_images_par_seconde(modules):
-    """Avec la cadence (T1 du VIA), chaque image dure 83 332 cycles que la scène soit immobile (trame courte) ou non."""
+def test_cadence_huit_images_par_seconde(modules):
+    """Avec la cadence (T1 du VIA), chaque image dure 125 000 cycles que la scène soit immobile (trame courte) ou non."""
     data = room.Data()
     _, _, _, c20, _ = executer(modules, 9, data, dessin=True, trames=20, cadence=1)
     _, _, _, c50, _ = executer(modules, 9, data, dessin=True, trames=50, cadence=1)
-    assert abs((c50 - c20) / 30 - 83332) < 400, (c50 - c20) / 30
+    assert abs((c50 - c20) / 30 - 125000) < 400, (c50 - c20) / 30
     _, _, _, d20, _ = executer(modules, 1, data, dessin=True, trames=20, cadence=1, touche=(7, 0x10, 1))
     _, _, _, d50, _ = executer(modules, 1, data, dessin=True, trames=50, cadence=1, touche=(7, 0x10, 1))
-    # niveau 1, le prince court : l'image dépasse 83 332 cycles, on ne la rattrape pas (jamais plus vite que 12 images/s)
-    assert 83332 - 400 < (d50 - d20) / 30 < 120000, (d50 - d20) / 30
+    # niveau 1, le prince court : jamais plus vite que 8 images/s, et une image lourde (au-delà de 131 000 cycles) n'est pas allongée
+    assert 125000 - 400 < (d50 - d20) / 30 < 160000, (d50 - d20) / 30
 
 
 def test_changement_de_salle_recharge_les_images(modules):

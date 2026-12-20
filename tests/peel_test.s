@@ -27,6 +27,7 @@ ROOM_IMG = $8E50
         .include "../src/decor.s"
         .include "../src/peel.s"
         .include "../src/bandes.s"
+        .include "../src/cadence.s"
         .include "../src/drawall.s"
 
         * = $F000

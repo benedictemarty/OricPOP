@@ -368,3 +368,10 @@ Mesure : période médiane 136 000 -> 130 700 cycles. Reste à voir : lecture de
 
 Lecture des images : la copie XRAM -> RAM se fait par groupes de 4 octets avec opérandes patchés (12 cycles par octet au lieu de 18) ;
 période médiane 130 700 -> 127 900 cycles. Carte : tampon d'image `$E680-$E7FF`, liste précédente `$E648`.
+
+### E9-6 : cadence à 8 images par seconde
+
+Mesure : le jeu avec un garde coûte ~128 000 cycles par image (12 images/s demandent 83 000). La période visée passe à 125 000 cycles (8 images/s) :
+le jeu va moins vite que l'original mais à un rythme régulier tant que l'image tient dans 125 000 cycles. Les images plus longues ne sont pas rattrapées.
+T2 ne compte que 16 bits : `oric_tick` (appelée à chaque bande de `cmp_frame`) compte ses passages par 0, ce qui permet de mesurer correctement
+des images de plus de 131 000 cycles (avant : une attente parasite). Test : `test_cadence_huit_images_par_seconde`.
