@@ -345,3 +345,15 @@ fond sauvegardé est recopié dans la nouvelle moitié du tampon (`cm_statiques`
 entre eux (garde et épée) restent immobiles ensemble. Mesure (garde immobile, prince qui s'éloigne) : dessin 112 000 -> 62 000 cycles.
 Les trames où une flamme de torche touche un fond sauvegardé (prince près d'une torche) restent sur la voie ordinaire (~85 000 cycles).
 Carte révisée : bibliothèques `$C000-$E2EF`, liste précédente `$E408`, tampon d'image `$E440`, peel `$E600-$EDFF`, `WBUF` `$EE00` (512 octets).
+
+### E9-4 : flammes de torche dans les bandes
+
+Quand une flamme (`bg`) touche un fond sauvegardé (prince près d'une torche), la voie ordinaire remettait tout, puis redessinait tout (~85 000
+cycles, personnages absents). Maintenant `cmp_frame` accepte ce cas (`cm_bgb` = 1) : les en-têtes des images `bg` sont cherchés une fois par trame
+(`cm_bgprep`), leurs rectangles rangés dans `cm_s` (structures `60 + 6 x b`), et dans chaque bande, après la remise des anciens fonds,
+les images `bg` qui touchent la bande sont dessinées à l'écran coupées à ses lignes (`decor.s` `s_win`, `DB_ON` = 2), puis les personnages. Un personnage
+immobile qui touche une image `bg` n'est plus considéré immobile. Plus de 16 images `bg`, ou des essuyages (planche, herses) : voie ordinaire.
+Carte révisée : bibliothèques `$C000-$E5FF` (au plus), liste précédente `$E608`, tampon d'image `$E640`, peel `$E800-$EFFF`, `AUTO` `$F000`,
+`SLOTS` `$FA00` ; `WBUF` (composition des essuyages, 255 octets) est le 4e emplacement d'image (`$FE20`).
+Mesure (niveau 1, salle 3, prince qui court vers le garde) : plus aucune trame sur la voie ordinaire ; dessin ~74 000 cycles ; période 136 000
+(la logique d'origine et d'`AUTO` pèse ~62 000 cycles).

@@ -18,7 +18,7 @@ HALF = $0400                    ; moitié du tampon peel (2 Ko)
 
 ; structures de 6 octets : colonne, largeur, ligne courante, ligne de fin, adresse du tampon
 ; anciens fonds : 6 x j (j < 6) ; nouveaux : 36 + 6 x k (k < ME)
-cm_s:    .fill 36 + 6 * ME
+cm_s:    .fill 60 + 6 * 16      ; ... puis 60 + 6 x b : rectangles des images bg (xl, largeur, haut, bas)
 en_ly:   .fill 12 * ME          ; LY_IMG .. LY_CD de chaque personnage
 en_top:  .fill ME
 en_bot:  .fill ME
@@ -42,6 +42,11 @@ cm_l1:   .byte 0
 cm_um:   .byte 0
 cm_dir:  .byte 0
 cm_j:    .byte 0
+cm_bgb:  .byte 0                ; 1 : les images bg sont dessinées dans les bandes (flammes sur un fond sauvegardé)
+cm_nb:   .byte 0
+bg_hl:   .fill 16
+bg_hh:   .fill 16
+bg_ix:   .fill 16
 cm_ch:   .byte 0
 cm_x:    .byte 0
 cm_y:    .byte 0
@@ -232,7 +237,13 @@ cmp_frame:
         lda cm_bad
         bne cf_non
         lda cm_k
-        bne cf_ok
+        beq cf_non
+        lda #0
+        sta cm_nb
+        lda cm_bgb
+        beq cf_ok
+        jsr cm_bgprep
+        bcc cf_ok
 cf_non: clc
         rts
 cf_ok:  lda #0                      ; aire totale des anciens fonds
@@ -424,7 +435,10 @@ cf_r:   lda cm_j
         clc
         jsr cm_band
         jmp cf_r
-cf_d:   lda #0                      ; sauvegarde puis dessin de chaque personnage, dans l'ordre
+cf_d:   lda cm_nb
+        beq cf_d2
+        jsr cm_bgband
+cf_d2:  lda #0                      ; sauvegarde puis dessin de chaque personnage, dans l'ordre
         sta cm_j
 cf_e:   lda cm_j
         asl
@@ -545,6 +559,147 @@ cm_inval:
         bpl -
         rts
 
+; Images bg de la liste d'origine, avec leur en-tête (une seule recherche par trame) et leur rectangle (structures 60 + 6 x b de cm_s).
+; Sortie : C = 1 si elles sont trop nombreuses.
+cm_bgprep:
+        ldx #1
+bp_l:   cpx POP_bgX
+        beq bp_e
+        bcc bp_e
+        clc
+        rts
+bp_e:   stx oda_x
+        lda POP_bgIMG,x
+        jsr oda_cherche
+        bcc bp_c1                   ; absente du fichier de la salle : ignorée, comme oda_un
+        jmp bp_n
+bp_c1:
+        ldx cm_nb
+        cpx #16
+        bcc +
+        sec
+        rts
++       ldy #2
+        lda (D_HDR),y               ; largeur
+        sta D_T
+        iny
+        lda (D_HDR),y               ; hauteur
+        sta D_N
+        ldx oda_x
+        lda POP_bgY,x               ; bas = YCO + 1, haut = bas - hauteur
+        clc
+        adc #1
+        bcc +
+        lda #255
++       cmp #193
+        bcc +
+        lda #192
++       sta cm_a                    ; bas
+        sec
+        sbc D_N
+        bcs +
+        lda #0
++       sta cm_a+1                  ; haut
+        lda POP_bgX,x               ; colonnes [x, min(x + largeur, 40))
+        sta cm_y
+        clc
+        adc D_T
+        bcs bp_sat
+        cmp #41
+        bcc bp_xr
+bp_sat: lda #40
+bp_xr:  sec
+        sbc cm_y
+        bcc bp_j1
+        bne bp_c2
+bp_j1:  jmp bp_n
+bp_c2:
+        sta D_T                     ; largeur utile
+        lda cm_a+1
+        cmp cm_a
+        bcc bp_c3                   ; image vide ou hors écran
+        jmp bp_n
+bp_c3:
+        ldx cm_nb
+        lda D_HDR
+        sta bg_hl,x
+        lda D_HDR+1
+        sta bg_hh,x
+        lda oda_x
+        sta bg_ix,x
+        txa
+        asl
+        sta D_N
+        asl
+        clc
+        adc D_N
+        adc #60
+        tay
+        lda cm_y
+        sta cm_s,y
+        lda D_T
+        sta cm_s+1,y
+        lda cm_a+1
+        sta cm_s+2,y
+        lda cm_a
+        sta cm_s+3,y
+        inc cm_nb
+bp_n:   ldx oda_x
+        inx
+        jmp bp_l
+
+; Images bg qui touchent la bande [cm_l0, cm_l1), dessinées à l'écran coupées à la bande (decor.s s_win), dans l'ordre de la liste.
+cm_bgband:
+        lda #0
+        sta cm_j
+bb_l:   lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #60
+        tay
+        lda cm_s+3,y                ; bas <= l0 : au-dessus de la bande
+        cmp cm_l0
+        bcc bb_n
+        beq bb_n
+        lda cm_s+2,y                ; haut >= l1 : au-dessous
+        cmp cm_l1
+        bcs bb_n
+        ldx cm_j
+        lda bg_hl,x
+        sta D_HDR
+        lda bg_hh,x
+        sta D_HDR+1
+        ldy bg_ix,x
+        lda POP_bgX,y
+        sta oda_mini+2
+        lda POP_bgY,y
+        sta oda_mini+3
+        lda POP_bgOP,y
+        sta oda_mini+4
+        lda #<(oda_mini+1)
+        sta D_LST
+        lda #>(oda_mini+1)
+        sta D_LST+1
+        lda #1
+        sta D_N
+        lda cm_l0
+        sta DB_TOP
+        lda cm_l1
+        sta DB_BOT
+        lda #2
+        sta DB_ON
+        jsr s_ent2
+        lda #0
+        sta DB_ON
+bb_n:   inc cm_j
+        lda cm_j
+        cmp cm_nb
+        bcc bb_l
+        rts
+
 ; Rectangles des structures X et Y de cm_s : C = 1 s'ils se recouvrent.
 cm_isect:
         lda cm_s,x
@@ -591,8 +746,10 @@ sx_k:   ldx cm_j
         cpx cm_k
         bcc sx_k1
         jmp sx_fin
-sx_k1:          lda en_st,x
-        beq sx_nk
+sx_k1:  lda en_st,x
+        bne sx_k2
+        jmp sx_nk
+sx_k2:
         lda cm_j                    ; structure du nouveau rectangle de ce personnage : 36 + 6 x k
         asl
         sta D_T
@@ -605,7 +762,7 @@ sx_k1:          lda en_st,x
         sta cm_y                    ; nouveaux rectangles des personnages qui bougent
 sx_m:   lda cm_y
         cmp cm_k
-        bcs sx_o
+        bcs sx_b
         cmp cm_j
         beq sx_mn
         tax
@@ -624,12 +781,30 @@ sx_m:   lda cm_y
         bcs sx_perd
 sx_mn:  inc cm_y
         bne sx_m
+sx_b:   lda #0                      ; images bg
+        sta cm_y
+sx_bb:  lda cm_y
+        cmp cm_nb
+        bcs sx_o
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #60
+        tay
+        ldx cm_x
+        jsr cm_isect
+        bcs sx_perd
+        inc cm_y
+        bne sx_bb
 sx_o:   lda #0                      ; anciens rectangles des personnages qui bougent
         sta cm_y
 sx_oo:  lda cm_y
         cmp peel_n
-        bcs sx_nk
-        cmp cm_j
+        bcc sx_o1
+        jmp sx_nk
+sx_o1:          cmp cm_j
         beq sx_on
         tax
         lda en_st,x

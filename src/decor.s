@@ -68,7 +68,10 @@ s_cp2:  dec D_T
 s_haut: tax                 ; X = ligne du haut
         lda DB_ON
         beq s_nrm
-        jmp s_buf
+        cmp #2
+        bne s_bj
+        jmp s_win
+s_bj:   jmp s_buf
 s_nrm:  lda #LIGNE
         sta p_st+1
         lda ylo,x
@@ -221,6 +224,46 @@ sb_d:   lda sb_x0
         jmp s_mode
 sb_sk2: jmp s_suiv
 
+
+; DB_ON = 2 : l'image est posée à l'écran, coupée aux lignes [DB_TOP, DB_BOT) (bandes.s : bg dans chaque bande). Entrée : X = ligne du haut.
+s_win:  txa
+        sec
+        sbc DB_TOP
+        bcs sw_a
+        eor #$FF                ; lignes coupées en haut de la fenêtre
+        adc #1
+        sta D_T
+        cmp D_HAUT
+        bcs sw_skip
+        lda D_HAUT
+        sec
+        sbc D_T
+        sta D_HAUT
+sw_c:   lda D_SRC
+        clc
+        adc D_PAS
+        sta D_SRC
+        bcc +
+        inc D_SRC+1
++       dec D_T
+        bne sw_c
+        ldx DB_TOP
+sw_a:   stx sb_x0
+        cpx DB_BOT
+        bcs sw_skip
+        txa
+        clc
+        adc D_HAUT
+        cmp DB_BOT
+        bcc sw_ok
+        beq sw_ok
+        lda DB_BOT
+        sec
+        sbc sb_x0
+        sta D_HAUT
+sw_ok:  ldx sb_x0
+        jmp s_nrm
+sw_skip: jmp s_suiv
 
 ; D_DAT = D_IMG + 1 + 6 * n : début des pixels du fichier d'images (n images, 6 octets d'en-tête chacune)
 s_dat:  ldy #0

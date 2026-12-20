@@ -254,11 +254,18 @@ oda_norm:
         lda POP_wipeX
         bne oda_pre
         jsr oda_bgdisj              ; C = 1 : aucune image bg ne touche un fond sauvegardé
+        bcs oda_dj
+        lda #1                      ; non : les images bg sont dessinées bande par bande avec les personnages
+        sta cm_bgb
+        jsr cmp_frame
         bcc oda_pre
+        jmp oda_cdone
+oda_dj: lda #0
+        sta cm_bgb
         jsr oda_bgl                 ; bg (flammes) d'abord : les personnages sont encore à l'écran pendant ce temps
         jsr cmp_frame               ; redessin par bandes (bandes.s) : C = 1 si fait
         bcc oda_nc
-        jsr oda_memo
+oda_cdone: jsr oda_memo
         jmp oda_apres_mid
 oda_nc: jsr oda_preload             ; voie ordinaire : l'image du premier personnage est lue sur la clé avant d'effacer l'ancien
         jsr peel_restore
@@ -596,7 +603,7 @@ oc_ok:  clc
 ; ---------------------------------------------------------------------------------------------------------
 ; Essuyages sans trou noir : pour chaque rectangle essuyé, les images bg sont posées dans WBUF (sur du noir), coupées au rectangle
 ; (decor.s s_buf), puis le rectangle est recopié à l'écran d'un coup. Les images bg sont ensuite rejouées en entier à l'écran
-; (comme avant) pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 512 octets est essuyé à l'écran.
+; (comme avant) pour celles qui ne sont dans aucun rectangle. Un rectangle de plus de 255 octets est essuyé à l'écran.
 ; Sortie : C = 1 si les essuyages sont faits.
 wc_i:   .byte 0
 wc_a:   .word 0
@@ -640,8 +647,7 @@ wc_y:
 +       dex
         bne -
         lda wc_a+1
-        cmp #2
-        bcc wc_c
+        beq wc_c
         jsr pw_fill                 ; trop grand : essuyé à l'écran
         jmp wc_n
 wc_c:   lda #<WBUF                  ; tampon noir
@@ -698,7 +704,9 @@ wc_r:   lda ylo,x
 wc_n:   ldx wc_i
         inx
         jmp wc_l
-wc_ok:  sec
+wc_ok:  lda #0                      ; WBUF est le 4e emplacement d'image : son contenu n'est plus celui d'une image
+        sta sl_img+3
+        sec
         rts
 wc_non: clc
         rts

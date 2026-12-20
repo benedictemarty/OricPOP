@@ -31,7 +31,7 @@ _a = BASE
 for _n, _t in LISTES.items():
     ADR[_n] = _a
     _a += 64
-PEELBASE = 0xE600      # le harnais de ce test occupe $F000-$F0FF (dans le jeu : ro.PEEL_BASE)
+PEELBASE = 0xE800      # le harnais de ce test occupe $F000-$F0FF (dans le jeu : ro.PEEL_BASE)
 SH = [0, 1, 2, 3, 3, 4, 5]
 
 
