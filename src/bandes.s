@@ -1,26 +1,46 @@
-; E8 : redessin du personnage par bandes de lignes (moins de clignotement du prince en mouvement).
-; Voie ordinaire : tout l'ancien fond est remis (le prince disparaît), puis `lay` redessine le nouveau prince : il reste absent
-; ~30 000 cycles. Ici, pour chaque bande de BANDE lignes couvrant l'ancien et le nouveau rectangle : on remet l'ancien fond de
-; la bande, on sauvegarde le fond du nouveau rectangle dans la bande, puis `lay` dessine la bande (fenêtre LY_CU/LY_CD).
-; Deux emplacements de SLOT octets dans le tampon peel alternent (ancien fond / nouveau fond).
-; Appelé par drawall.s à la place de `peel_save` + `lay` quand `oda_cmp` = 1 (au plus un ancien fond sauvegardé).
-; Entrée : paramètres LY_*. Perd A, X, Y et D_*.
+; E8 : redessin des personnages par bandes de lignes (moins de clignotement : prince, épée, garde).
+; Voie ordinaire : tous les anciens fonds sont remis (les personnages disparaissent), puis chaque personnage est sauvegardé et
+; dessiné : tous restent absents ~30 000 cycles. Ici le même travail est fait bande par bande (BANDE lignes) : chaque opération
+; (remise d'un fond, sauvegarde, dessin) ne touche que des lignes d'écran, donc le résultat est celui de la voie ordinaire ; mais à
+; chaque instant une seule bande est incomplète.
+;   Phase 1 (`oda_mid` avec oda_cmp = 1, rien n'est dessiné) : pour chaque personnage de la liste mid, son image est lue sur la
+;     clé dans son emplacement (SLOTS, une image par emplacement, conservée d'une trame à l'autre : un garde immobile n'est pas relu),
+;     ses paramètres de dessin LY_* sont mémorisés (cm_store) et son rectangle calculé (peel_rect).
+;   Phase 2 (`cmp_frame`) : pour chaque bande, remise des anciens fonds (du dernier au premier), puis pour chaque personnage dans
+;     l'ordre : sauvegarde du fond de la bande, dessin de la bande par `lay` (fenêtre LY_CU/LY_CD réduite à la bande).
+; Le tampon peel est coupé en deux moitiés : l'une porte les anciens fonds, l'autre reçoit les nouveaux.
+; Conditions : au plus ME personnages, tous de type $82 (image de personnage avec fond sauvegardé), nouveaux fonds dans une moitié.
 
 BANDE = 6
-SLOT = $150                     ; plus grand rectangle de prince : 328 octets
+ME = 4                          ; personnages composés en même temps
+SL_SZ = $160                    ; octet par emplacement d'image : 2 + 8 colonnes x 41 lignes au plus
+HALF = $0400                    ; moitié du tampon peel (2 Ko)
 
-; deux enregistrements de 6 octets : ancien (+0) et nouveau (+6) : colonne, largeur, ligne, fin, adresse du tampon
-cm_s:    .fill 12
+; structures de 6 octets : colonne, largeur, ligne courante, ligne de fin, adresse du tampon
+; anciens fonds : 6 x j (j < 6) ; nouveaux : 36 + 6 x k (k < ME)
+cm_s:    .fill 36 + 6 * ME
+en_ly:   .fill 12 * ME          ; LY_IMG .. LY_CD de chaque personnage
+en_top:  .fill ME
+en_bot:  .fill ME
+sl_img:  .fill ME               ; image présente dans chaque emplacement (0 : aucune)
+sl_tab:  .fill ME
+sl_lo:   .byte <SLOTS, <(SLOTS + SL_SZ), <(SLOTS + 2 * SL_SZ), <(SLOTS + 3 * SL_SZ)
+sl_hi:   .byte >SLOTS, >(SLOTS + SL_SZ), >(SLOTS + 2 * SL_SZ), >(SLOTS + 3 * SL_SZ)
 cm_a:    .word 0
-cm_na:   .word 0
+cm_tot:  .word 0                ; aire totale des nouveaux fonds
+cm_old:  .word 0                ; début des anciens fonds
+cm_new:  .word 0                ; début des nouveaux
+cm_k:    .byte 0                ; personnages mémorisés
+cm_bad:  .byte 0                ; 1 : voie ordinaire
 cm_l0:   .byte 0
 cm_l1:   .byte 0
 cm_um:   .byte 0
-cm_cu:   .byte 0
-cm_cd:   .byte 0
 cm_dir:  .byte 0
+cm_j:    .byte 0
+cm_x:    .byte 0
+cm_y:    .byte 0
 
-; cm_a = A x X
+; cm_a = A x X (X >= 1)
 cm_mul: sta D_T
         lda #0
         sta cm_a
@@ -35,95 +55,305 @@ cm_mul: sta D_T
         bne -
         rts
 
-cmp_draw:
-        jsr peel_rect
-        bcs +
-        jmp peel_restore        ; rien à dessiner
-+       lda pl_xl               ; nouvel enregistrement
-        sta cm_s+6
-        lda D_LARG
-        sta cm_s+7
-        lda pl_top
-        sta cm_s+8
-        lda pl_bot
-        sta cm_s+9
-        ldx D_HAUT
-        jsr cm_mul
-        lda cm_a
-        sta cm_na
-        lda cm_a+1
-        sta cm_na+1
-        cmp #>SLOT
-        bcc cd_go
-        bne cd_non
-        lda cm_a
-        cmp #<SLOT
-        bcc cd_go
-cd_non: jsr peel_restore        ; voie ordinaire
-        jsr peel_save
-        jmp lay
-cd_go:  lda #0                  ; ancien enregistrement (vide s'il n'y a pas de fond sauvegardé)
-        ldx #5
--       sta cm_s,x
-        dex
-        bpl -
-        lda peel_n
-        beq cd_nv
-        lda peel_tab
-        sta cm_s
-        lda peel_tab+1
-        sta cm_s+1
-        lda peel_tab+2
-        sta cm_s+2
+; Image oda_ei de la table oda_tab dans l'emplacement cm_k (relue seulement si elle n'y est pas) ; LY_IMG, LY_LARG, LY_HAUT réglés.
+; Sortie : C = 1 si l'image est illisible.
+cm_slot:
+        ldx cm_k
+        lda oda_ei
+        and #$7F
+        cmp sl_img,x
+        bne cs_l
+        lda oda_tab
+        cmp sl_tab,x
+        beq cs_ok
+cs_l:   lda sl_lo,x
+        sta ci_dst
+        lda sl_hi,x
+        sta ci_dst+1
+        lda oda_ei
+        and #$7F
+        tax
+        lda oda_tab
+        jsr charger_image
+        lda #<IMG_BUF               ; (ne change pas la retenue)
+        sta ci_dst
+        lda #>IMG_BUF
+        sta ci_dst+1
+        ldx cm_k
+        bcs cs_err
+        lda oda_ei
+        and #$7F
+        sta sl_img,x
+        lda oda_tab
+        sta sl_tab,x
+cs_ok:  lda sl_lo,x
+        sta LY_IMG
+        lda sl_hi,x
+        sta LY_IMG+1
+        ldy #0
+        lda (LY_IMG),y
+        sta LY_LARG
+        iny
+        lda (LY_IMG),y
+        sta LY_HAUT
+        lda LY_IMG
         clc
-        adc peel_tab+3
-        sta cm_s+3
-        lda peel_tab+1
-        ldx peel_tab+3
+        adc #2
+        sta LY_IMG
+        bcc +
+        inc LY_IMG+1
++       clc
+        rts
+cs_err: lda #0
+        sta sl_img,x
+        sec
+        rts
+
+; Fin de om_param quand oda_cmp = 1 : mémorise les paramètres LY_* du personnage et son rectangle.
+cm_store:
+        ldx cm_k
+        cpx #ME
+        bcc +
+        inc cm_bad
+        rts
++       jsr peel_rect
+        bcs +
+        rts                         ; rien à dessiner : le personnage est ignoré
++       lda cm_k                    ; en_ly + 12 x k
+        asl
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax
+        ldy #0
+-       lda LY_IMG,y
+        sta en_ly,x
+        inx
+        iny
+        cpy #12
+        bne -
+        ldx cm_k
+        lda pl_top
+        sta en_top,x
+        lda pl_bot
+        sta en_bot,x
+        txa                         ; nouvelle structure : 36 + 6 x k
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        tax
+        lda pl_xl
+        sta cm_s,x
+        lda D_LARG
+        sta cm_s+1,x
+        lda pl_top
+        sta cm_s+2,x
+        lda pl_bot
+        sta cm_s+3,x
+        lda pl_bot                  ; aire de ce fond
+        sec
+        sbc pl_top
+        tax
+        lda D_LARG
         jsr cm_mul
-        lda peel_free           ; début de l'ancien fond = fin - aire
+        lda cm_tot
+        clc
+        adc cm_a
+        sta cm_tot
+        lda cm_tot+1
+        adc cm_a+1
+        sta cm_tot+1
+        cmp #>HALF
+        bcc +
+        inc cm_bad                  ; les nouveaux fonds ne tiennent pas dans une moitié du tampon
++       inc cm_k
+        rts
+
+; Redessin par bandes de la liste mid (phase 1 puis 2). Sortie : C = 1 si fait ; C = 0 : rien n'a été touché à l'écran.
+cmp_frame:
+        lda #0
+        sta cm_k
+        sta cm_bad
+        sta cm_tot
+        sta cm_tot+1
+        lda #1
+        sta oda_cmp
+        jsr oda_mid
+        lda #0
+        sta oda_cmp
+        lda cm_bad
+        bne cf_non
+        lda cm_k
+        bne cf_ok
+cf_non: clc
+        rts
+cf_ok:  lda #0                      ; aire totale des anciens fonds
+        sta cm_a
+        sta cm_a+1
+        sta cm_j
+        lda peel_n
+        beq cf_nv
+cf_a:   lda cm_j
+        asl
+        asl
+        tay
+        lda peel_tab+3,y
+        tax
+        lda peel_tab+1,y
+        jsr cm_mul2
+        inc cm_j
+        lda cm_j
+        cmp peel_n
+        bcc cf_a
+cf_nv:  lda cm_a+1                  ; les anciens fonds doivent tenir dans une moitié (sinon les nouveaux les écraseraient)
+        cmp #>HALF
+        bcc +
+        jmp cf_non
++       lda peel_free               ; début des anciens fonds = fin - aire
         sec
         sbc cm_a
-        sta cm_s+4
+        sta cm_old
         lda peel_free+1
         sbc cm_a+1
-        sta cm_s+5
-cd_nv:  lda peel_base           ; nouvel emplacement : l'autre
-        sta cm_s+10
+        sta cm_old+1
+        lda peel_base               ; nouveaux : dans l'autre moitié
+        sta cm_new
         lda peel_base+1
-        sta cm_s+11
-        lda cm_s+4
+        sta cm_new+1
+        lda cm_old
         cmp peel_base
-        bne cd_l
-        lda cm_s+5
+        bne cf_s
+        lda cm_old+1
         cmp peel_base+1
-        bne cd_l
-        lda cm_s+10
+        bne cf_s
+        lda cm_new+1
         clc
-        adc #<SLOT
-        sta cm_s+10
-        lda cm_s+11
-        adc #>SLOT
-        sta cm_s+11
-cd_l:   lda LY_CU               ; fenêtre de découpe d'origine
-        sta cm_cu
-        lda LY_CD
-        sta cm_cd
-        lda cm_s+8              ; bandes de min(hauts) à max(bas)
-        sta cm_l0
-        lda cm_s+9
-        sta cm_um
+        adc #>HALF
+        sta cm_new+1
+cf_s:   lda cm_old                  ; structures des anciens fonds, l'un derrière l'autre
+        sta D_SRC
+        lda cm_old+1
+        sta D_SRC+1
+        lda #0
+        sta cm_j
         lda peel_n
-        beq cd_b
-        lda cm_s+2
+        beq cf_n
+cf_o:   lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax                         ; X = 6 x j
+        lda cm_j
+        asl
+        asl
+        tay                         ; Y = 4 x j
+        lda peel_tab,y
+        sta cm_s,x
+        lda peel_tab+1,y
+        sta cm_s+1,x
+        lda peel_tab+2,y
+        sta cm_s+2,x
+        clc
+        adc peel_tab+3,y
+        sta cm_s+3,x
+        lda D_SRC
+        sta cm_s+4,x
+        lda D_SRC+1
+        sta cm_s+5,x
+        lda peel_tab+3,y            ; D_SRC += largeur x hauteur
+        tax
+        lda peel_tab+1,y
+        jsr cm_mul
+        lda D_SRC
+        clc
+        adc cm_a
+        sta D_SRC
+        lda D_SRC+1
+        adc cm_a+1
+        sta D_SRC+1
+        inc cm_j
+        lda cm_j
+        cmp peel_n
+        bcc cf_o
+cf_n:   lda cm_new                  ; adresses des nouveaux fonds
+        sta D_SRC
+        lda cm_new+1
+        sta D_SRC+1
+        lda #0
+        sta cm_j
+cf_p:   lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        tay                         ; Y = 36 + 6 x k
+        lda D_SRC
+        sta cm_s+4,y
+        lda D_SRC+1
+        sta cm_s+5,y
+        lda cm_s+3,y
+        sec
+        sbc cm_s+2,y
+        tax
+        lda cm_s+1,y
+        jsr cm_mul
+        lda D_SRC
+        clc
+        adc cm_a
+        sta D_SRC
+        bcc +
+        inc D_SRC+1
++       inc cm_j
+        lda cm_j
+        cmp cm_k
+        bcc cf_p
+        lda #255                    ; bandes de min(hauts) à max(bas)
+        sta cm_l0
+        lda #0
+        sta cm_um
+        ldx #0
+cf_m:   lda en_top,x
         cmp cm_l0
         bcs +
         sta cm_l0
-+       lda cm_s+3
++       lda en_bot,x
         cmp cm_um
-        bcc cd_b
+        bcc +
         sta cm_um
-cd_b:   lda cm_l0               ; --- une bande [l0, l1)
++       inx
+        cpx cm_k
+        bcc cf_m
+        lda peel_n
+        beq cf_b
+        ldx #0
+cf_q:   txa
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tay
+        lda cm_s+2,y
+        cmp cm_l0
+        bcs +
+        sta cm_l0
++       lda cm_s+3,y
+        cmp cm_um
+        bcc +
+        sta cm_um
++       inx
+        cpx peel_n
+        bcc cf_q
+cf_b:   lda cm_l0                   ; --- une bande [l0, l1)
         clc
         adc #BANDE
         bcs +
@@ -131,54 +361,142 @@ cd_b:   lda cm_l0               ; --- une bande [l0, l1)
         bcc ++
 +       lda cm_um
 +       sta cm_l1
-        ldx #0                  ; remet l'ancien fond
+        lda peel_n                  ; remise des anciens fonds, du dernier au premier
+        sta cm_j
+cf_r:   lda cm_j
+        beq cf_d
+        dec cm_j
+        lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax
         clc
         jsr cm_band
-        ldx #6                  ; sauvegarde le nouveau
+        jmp cf_r
+cf_d:   lda #0                      ; sauvegarde puis dessin de chaque personnage, dans l'ordre
+        sta cm_j
+cf_e:   lda cm_j
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        tax
         sec
         jsr cm_band
-        lda cm_cu               ; dessine : [max(CU, l0), min(CD, l1))
+        ldx cm_j                    ; fenêtre : [max(haut, l0), min(bas, l1))
+        lda en_top,x
         cmp cm_l0
         bcs +
         lda cm_l0
-+       sta LY_CU
-        lda cm_cd
++       sta cm_x
+        lda en_bot,x
         cmp cm_l1
         bcc +
         lda cm_l1
-+       sta LY_CD
-        lda LY_CU
-        cmp LY_CD
-        bcs +
++       cmp cm_x
+        bcc cf_f
+        beq cf_f
+        sta cm_y
+        lda cm_j                    ; paramètres du personnage : en_ly + 12 x j
+        asl
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        tax
+        ldy #0
+-       lda en_ly,x
+        sta LY_IMG,y
+        inx
+        iny
+        cpy #12
+        bne -
+        lda cm_x
+        sta LY_CU
+        lda cm_y
+        sta LY_CD
         jsr lay
+cf_f:   inc cm_j
+        lda cm_j
+        cmp cm_k
+        bcs +
+        jmp cf_e
 +       lda cm_l1
         sta cm_l0
         cmp cm_um
-        bcs cd_f
-        jmp cd_b
-cd_f:   lda cm_cu
-        sta LY_CU
-        lda cm_cd
-        sta LY_CD
-        lda cm_s+6              ; le nouveau fond devient l'unique enregistrement
-        sta peel_tab
-        lda cm_s+7
-        sta peel_tab+1
-        lda cm_s+8
-        sta peel_tab+2
-        lda cm_s+9
+        bcs cf_z
+        jmp cf_b
+cf_z:   ldx #0                      ; les nouveaux fonds sont les seuls enregistrés
+cf_t:   stx cm_j
+        txa
+        asl
+        asl
+        sta cm_x                    ; 4 x k
+        txa
+        asl
+        sta D_T
+        asl
+        clc
+        adc D_T
+        adc #36
+        tay                         ; 36 + 6 x k
+        ldx cm_x
+        lda cm_s,y
+        sta peel_tab,x
+        lda cm_s+1,y
+        sta peel_tab+1,x
+        ldy cm_j
+        lda en_top,y
+        sta peel_tab+2,x
+        lda en_bot,y
         sec
-        sbc cm_s+8
-        sta peel_tab+3
-        lda #1
+        sbc en_top,y
+        sta peel_tab+3,x
+        ldx cm_j
+        inx
+        cpx cm_k
+        bcc cf_t
+        lda cm_k
         sta peel_n
-        lda cm_s+10             ; le pointeur a avancé de l'aire : fin du fond
+        lda cm_new
+        clc
+        adc cm_tot
         sta peel_free
-        lda cm_s+11
+        lda cm_new+1
+        adc cm_tot+1
         sta peel_free+1
+        sec
         rts
 
-; Lignes de l'enregistrement X comprises dans la bande [., cm_l1) : C = 0 tampon -> écran, C = 1 écran -> tampon.
+; Les images des emplacements sont oubliées (changement de salle ou de niveau : les fichiers peuvent différer).
+cm_inval:
+        ldx #ME - 1
+        lda #0
+-       sta sl_img,x
+        dex
+        bpl -
+        rts
+
+; cm_a += A x X (X >= 1)
+cm_mul2:
+        sta D_T
+-       lda cm_a
+        clc
+        adc D_T
+        sta cm_a
+        bcc +
+        inc cm_a+1
++       dex
+        bne -
+        rts
+
+; Lignes de la structure X comprises dans la bande [., cm_l1) : C = 0 tampon -> écran, C = 1 écran -> tampon.
 cm_band:
         lda #0
         rol
@@ -204,7 +522,7 @@ cb_l:   lda cm_s+2,x
         sta D_LARG
         lda cm_dir
         beq +
-        lda D_SRC               ; écran -> tampon : échange source et destination
+        lda D_SRC                   ; écran -> tampon : échange source et destination
         ldy D_DST
         sta D_DST
         sty D_SRC

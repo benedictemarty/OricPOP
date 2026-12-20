@@ -322,3 +322,17 @@ change. Effet de bord attendu : au niveau 7, `CUTCHECK` fait passer le prince da
 `tests/test_roomtest.py` ligne 1319). `make run_oric LEVEL=1 ROOM=3` fait partir le prince de la salle 3, où se trouve le premier garde.
 Limites : table 5 (cinématiques) non portée ; le jeu d'images n'est pas rechargé au changement de niveau en cours de partie ; sons et épée
 du prince (`KIDSWORD` = 0 au niveau 1) comme avant.
+
+## E9-2 : redessin par bandes de tous les personnages (prince, épée, garde)
+
+`bandes.s` (réécrit) : la phase 1 (`oda_mid` avec `oda_cmp` = 1) lit l'image de chaque personnage dans son emplacement (`SLOTS`, `$FA00`,
+4 x `$160` octets, conservés d'une trame à l'autre : un garde immobile n'est pas relu), mémorise ses paramètres `LY_*` (`cm_store`) et son
+rectangle ; la phase 2 (`cmp_frame`) traite chaque bande de 6 lignes : remise des anciens fonds (du dernier au premier), puis pour chaque
+personnage, dans l'ordre, sauvegarde du fond de la bande et dessin de la bande par `lay`. Chaque opération ne touche que des lignes
+d'écran : le résultat est celui de la voie ordinaire, mais seule une bande est incomplète à la fois (le garde immobile ne clignote plus
+quand le prince bouge). Le tampon peel (2 Ko, `$E300-$EAFF`) est coupé en deux moitiés (anciens / nouveaux fonds) ; voie ordinaire si plus
+de 4 personnages, un type différent de `$82`, ou des fonds de plus d'une moitié. Carte : bibliothèques `$C000-$E0FA`, liste précédente `$E108`,
+tampon d'image `$E140`, peel `$E300-$EAFF`, `WBUF` `$EB00` (1280 octets), `AUTO` `$F000`, `SLOTS` `$FA00`.
+Mesure (niveau 1, salle 3, prince qui court vers le garde) : 174 000 cycles par image contre 151 000 sans les bandes (le prince, l'épée et le
+garde sont redessinés tous les trois ; la logique d'`AUTO` pèse ~65 000). Le jeu y tourne donc à ~6 images/s, contre 12 prévues :
+piste suivante, ne pas redessiner un personnage identique à la trame précédente et sans recouvrement.

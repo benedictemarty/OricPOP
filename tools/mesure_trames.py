@@ -1,5 +1,6 @@
 """Mesure de l'image du jeu : durée de l'image, et durée pendant laquelle le prince est absent de l'écran (de la remise du
 fond jusqu'à son redessin). Usage : python3 tools/mesure_trames.py [niveau] [trames] [colonne bit]"""
+import os
 import re
 import sys
 import tempfile
@@ -26,6 +27,9 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
     d = Path(tempfile.mkdtemp(prefix="mes-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${ts.symbole(modules, n):04x}\n" for n in ts.NOMS))
     brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()
+    if os.environ.get("DEPART"):      # DEPART=salle,bloc,face : départ du prince ailleurs (essais)
+        brut = bytearray(brut)
+        brut[2048 + 0x40:2048 + 0x43] = bytes(int(v) for v in os.environ["DEPART"].split(","))
     (d / "brut.bin").write_bytes(brut)
     libs, binf, lab = ph.assembler_en_deux(RACINE / "tests/start_test.s",
         [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", "DRAW=1", "RUN=0", f"FRAMES={trames}", "PACE=0",
@@ -35,7 +39,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
     (d / "zero.bin").write_bytes(bytes(0x9C00))
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
-    e = ph.Emu(ts.cle_personnages())
+    e = ph.Emu(ts.cle_salles(niveau, [brut[2048 + 0x40]]))
     try:
         e.overlay()
         e.cmd(f"load-mem {d / 'zero.bin'} 400")
@@ -49,7 +53,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
         e.cmd(f"set PC {lab['debut']:X}")
         # on s'arrête à chaque début d'image, à chaque remise du fond et à chaque fin du dessin des personnages
         ident = {}
-        for nom in ("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_draw", "oda_wcomp", "fin"):
+        for nom in ("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_frame", "cf_ok", "cf_z", "oda_wcomp", "fin"):
             ident[nom] = int(re.search(r"id=(\d+)", e.cmd(f"break {lab[nom]:X}") if nom in lab else e.cmd(f"break {lab[nom]:X}")).group(1))
         journal = []
         for _ in range(trames * 6 + 10):
@@ -85,13 +89,24 @@ if __name__ == "__main__":
     bandes = []
     cur = None
     for pc, c in j:
-        if pc == lab["cmp_draw"]:
+        if pc == lab["cmp_frame"]:
             cur = c
         elif pc == lab["oda_apres_mid"] and cur is not None:
             bandes.append(c - cur)
             cur = None
     bandes.sort()
     print("essuyages composés hors écran :", sum(1 for pc, c in j if pc == lab["oda_wcomp"]))
+    ph1, ph2, cur = [], [], {}
+    for pc, c in j:
+        if pc == lab["cmp_frame"]:
+            cur = {"d": c}
+        elif pc == lab["cf_ok"] and "d" in cur:
+            ph1.append(c - cur["d"])
+            cur["o"] = c
+        elif pc == lab["cf_z"] and "o" in cur:
+            ph2.append(c - cur["o"])
+            cur = {}
+    print("phase 1 (images, paramètres) :", sorted(ph1)[len(ph1) // 2] if ph1 else 0, "; phase 2 (bandes) :", sorted(ph2)[len(ph2) // 2] if ph2 else 0)
     print("redessins par bandes :", len(bandes), "médiane", bandes[len(bandes) // 2] if bandes else 0, "cycles")
     cur = None
     ordre = ("peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid")

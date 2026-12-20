@@ -24,7 +24,7 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
-IMG_BUF      = $E040        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF      = $E140        ; 384 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
         jsr nom_salle
@@ -82,6 +82,8 @@ nom_salle:
         bpl -
         rts
 
+ci_dst: .word IMG_BUF      ; destination de charger_image (IMG_BUF, ou un emplacement d'image de bandes.s)
+
 ; `charger_image` : A = table de personnage (0 à 6), X = image (1 à 255) ; lit POP/Cn/NNN.IMG dans IMG_BUF
 ; (largeur, hauteur, puis les pixels). Sortie : carry = 1 et A = errno si le fichier manque.
 charger_image:
@@ -109,9 +111,9 @@ charger_image:
         clc
         adc #'0'
         sta l_nom+8
-        lda #<IMG_BUF
+        lda ci_dst
         sta L_PTR
-        lda #>IMG_BUF
+        lda ci_dst+1
         sta L_PTR+1
         jmp charger
 

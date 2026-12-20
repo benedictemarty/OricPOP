@@ -131,7 +131,7 @@ om_k:   lda POP_midX,x
         sta PREV_BASE + 1 + 10 * PREV_COL,x
         dex
         bne om_k
-om_f:   rts
+om_f:    rts
 
 ; C = 1 si aucune image de la liste bg ne recouvre un des rectangles de peel_tab (colonnes [col, col + largeur),
 ; lignes [haut, haut + hauteur)) ; une image est (X, Y = ligne du bas) de largeur w et de hauteur h.
@@ -236,6 +236,7 @@ oda_core:
         beq oda_rest
         jsr oda_cls                 ; écran effacé : les fonds sauvegardés sont périmés
         jsr peel_init
+        jsr cm_inval
         lda #0
         sta oda_imm
         jmp oda_wp
@@ -250,23 +251,19 @@ oda_rest: jsr oda_idem             ; personnages inchangés depuis la trame pré
 oda_i:  sta oda_imm
         jmp oda_bg
 oda_norm:
-        jsr oda_preload             ; l'image du premier personnage est lue sur la clé avant d'effacer l'ancien
         lda POP_wipeX
-        bne oda_n1
+        bne oda_pre
         jsr oda_bgdisj              ; C = 1 : aucune image bg ne touche un fond sauvegardé
-        bcc oda_n1
-        jsr oda_bgl                 ; bg (flammes) d'abord : le prince est encore à l'écran pendant ce temps
-        jsr oda_cmp_elig            ; C = 1 : un seul personnage, en tête de la liste mid : redessin par bandes (bandes.s)
-        bcc oda_n2
-        lda #1
-        sta oda_cmp
-        jsr oda_mid
-        lda #0
-        sta oda_cmp
+        bcc oda_pre
+        jsr oda_bgl                 ; bg (flammes) d'abord : les personnages sont encore à l'écran pendant ce temps
+        jsr cmp_frame               ; redessin par bandes (bandes.s) : C = 1 si fait
+        bcc oda_nc
         jsr oda_memo
         jmp oda_apres_mid
-oda_n2: jsr peel_restore
+oda_nc: jsr oda_preload             ; voie ordinaire : l'image du premier personnage est lue sur la clé avant d'effacer l'ancien
+        jsr peel_restore
         jmp oda_f0
+oda_pre: jsr oda_preload
 oda_n1: jsr peel_restore            ; sinon on remet les fonds que les personnages recouvraient
         jsr oda_wcomp               ; rectangles essuyés composés hors écran puis posés d'un coup (C = 1) ; le reste de bg suit
         bcs oda_bg
@@ -409,7 +406,14 @@ om_n:   ldx oda_x
 om_fin: rts
 
 oda_un_mid:
+        lda oda_cmp                 ; phase 1 du redessin par bandes : seuls les personnages de type $82 sont admis
+        beq om_ty
         lda oda_ty
+        cmp #$82
+        beq om_ty
+        inc cm_bad
+        rts
+om_ty:  lda oda_ty
         and #$7F
         bne om_lay
         lda #0                      ; fastlay : image au pixel près de l'octet, pleine fenêtre, table 0
@@ -445,16 +449,18 @@ om_lay: lda oda_ty
         sta LY_IMG+1
         jmp om_param
 om_perso:
-        lda oda_ei                  ; image d'un personnage : lue sur la clé (sauf si IMG_BUF la contient déjà)
+        lda oda_cmp                 ; redessin par bandes : l'image va dans son emplacement (bandes.s)
+        beq om_p0
+        jsr cm_slot
+        bcc om_param
+        rts
+om_p0:  lda oda_ei                  ; image d'un personnage : lue sur la clé (sauf si IMG_BUF la contient déjà)
         and #$7F
         tax
         lda oda_tab
         jsr oda_charge
         bcc +
-        lda oda_cmp                 ; image illisible : l'ancien fond est tout de même remis
-        beq om_nr
-        jmp peel_restore
-om_nr:  rts
+        rts
 +       lda IMG_BUF
         sta LY_LARG
         lda IMG_BUF+1
@@ -489,56 +495,20 @@ om_param:
         sta LY_CU
         lda oda_cd
         sta LY_CD
-        lda oda_ty                  ; type 2 : lay + layrsave (fond sauvegardé avant le dessin)
+        lda oda_cmp
+        beq om_g
+        jmp cm_store                ; phase 1 : paramètres et rectangle mémorisés, rien n'est dessiné
+om_g:    lda oda_ty                  ; type 2 : lay + layrsave (fond sauvegardé avant le dessin)
         and #$7F
         cmp #2
         bne om_nl
         lda oda_imm                 ; image 2 : le fond sauvegardé est déjà celui de ce personnage
         cmp #2
         beq om_nl
-        lda oda_cmp                 ; redessin par bandes : remise de l'ancien fond, sauvegarde du nouveau et dessin ensemble
-        bne om_cmp
         jsr peel_save
 om_nl:  jmp lay
-om_cmp: jmp cmp_draw
+oda_cmp: .byte 0                    ; 1 pendant la phase 1 du redessin par bandes
 
-; C = 1 si le redessin par bandes est possible : au plus un fond sauvegardé, la première entrée non vide de la liste mid est un
-; personnage de type 2 (rien à remettre sous elle) et c'est le seul.
-oda_cmp: .byte 0                    ; 1 pendant ce redessin
-oda_cmp_elig:
-        lda peel_n
-        cmp #2
-        bcs ce_non
-        ldx #1
-ce_l:   cpx POP_midX
-        beq ce_1
-        bcs ce_non
-ce_1:   lda POP_midIMG,x
-        and #$7F
-        beq ce_n
-        lda POP_midTYP,x
-        bpl ce_non
-        and #$7F
-        cmp #2
-        bne ce_non
-ce_2:   inx
-        cpx POP_midX
-        beq ce_3
-        bcs ce_ok
-ce_3:   lda POP_midIMG,x
-        and #$7F
-        beq ce_2
-        lda POP_midTYP,x
-        bpl ce_2
-        and #$7F
-        cmp #2
-        bne ce_2
-ce_non: clc
-        rts
-ce_n:   inx
-        jmp ce_l
-ce_ok:  sec
-        rts
 
 ; Charge l'image X de la table A dans IMG_BUF, sauf si elle y est déjà (préchargée avant l'effacement). Carry = 1 : échec.
 oda_ct: .byte 0
@@ -670,7 +640,7 @@ wc_y:
 +       dex
         bne -
         lda wc_a+1
-        cmp #8
+        cmp #5
         bcc wc_c
         jsr pw_fill                 ; trop grand : essuyé à l'écran
         jmp wc_n
