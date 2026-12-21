@@ -54,10 +54,10 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
         e.cmd(f"set PC {lab['debut']:X}")
         # on s'arrête à chaque début d'image, à chaque remise du fond et à chaque fin du dessin des personnages
         ident = {}
-        for nom in ("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_frame", "cf_ok", "cf_z", "oda_wcomp", "fin", *([SONDE_EN] if SONDE_EN not in ("oda_wp",) else [])):
+        for nom in dict.fromkeys(("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_frame", "cf_ok", "cf_z", "oda_wcomp", "fin", SONDE_EN)):
             ident[nom] = int(re.search(r"id=(\d+)", e.cmd(f"break {lab[nom]:X}") if nom in lab else e.cmd(f"break {lab[nom]:X}")).group(1))
         journal = []
-        for _ in range(trames * 6 + 10):
+        for _ in range(trames * 60 + 10):
             e.cmd("continue")
             r = e.attendre("EVT stopped")
             pc = int(re.search(r"pc=([0-9A-Fa-f]+)", r).group(1), 16)

@@ -350,9 +350,10 @@ cf_p:   lda cm_j
         clc
         adc cm_a
         sta D_SRC
-        bcc +
-        inc D_SRC+1
-+       inc cm_j
+        lda D_SRC+1
+        adc cm_a+1                  ; (l'aire peut dépasser 255 octets)
+        sta D_SRC+1
+        inc cm_j
         lda cm_j
         cmp cm_k
         bcc cf_p

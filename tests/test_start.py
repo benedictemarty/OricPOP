@@ -25,7 +25,7 @@ if not _absent:
     import popdata  # noqa: E402
     from popdata import room  # noqa: E402
 
-NOMS = ["level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace", "gotsword", "ShadID",
+NOMS = ["DoShad", "level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace", "gotsword", "ShadID",
         "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "numtrans", "startkid", "KidScrn",
         "cutscrn", "VisScrn", "PrepCut", "ZEROLSTS", "SURE", "SCRNUM", "genCLS", "bgX", "bgY", "bgIMG",
         "bgOP", "fgX", "fgY", "fgIMG", "fgOP", "addchars", "fast", "midX", "midOFF", "midY", "midIMG", "midOP",
@@ -44,7 +44,12 @@ def modules():
     return ro.construire()
 
 
+PREFERES = {"DoShad": "TOPCTRL"}      # symboles définis dans deux modules : celui de ce module est l'adversaire du jeu
+
+
 def symbole(modules, nom):
+    if nom in PREFERES:
+        return modules[PREFERES[nom]][2][nom]
     vus = {m[2][nom] for m in modules.values() if nom in m[2]}
     assert len(vus) == 1, (nom, vus)
     return vus.pop()
@@ -344,3 +349,16 @@ def test_dessin_saute_ne_laisse_pas_de_trace(modules):
         diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
         mini = len(diff) if mini is None else min(mini, len(diff))
     assert mini == 0, mini
+
+
+def test_combat_niveau_2_sans_trace(modules):
+    """Niveau 2, salle 4 : le prince tire l'épée devant le garde, qui attaque (DoShad : AUTO). Trois à quatre personnages
+    (prince, garde, épées), dont des fonds de plus de 255 octets : l'écran de chaque image est celui du redessin complet."""
+    data = room.Data()
+    for n in (4, 10, 22, 40, 60):
+        apres, complet, etat, _, flammes = executer(modules, 2, data, dessin=True, trames=n, depart=(4, 12, 255))
+        def flamme(k, flammes=flammes):
+            return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+        diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+        assert not diff, (n, len(diff), diff[:10])
+    assert any(p["TAB"] == 3 and p["IMG"] & 0x7F for p in DERNIER_MID), DERNIER_MID     # le garde est dessiné

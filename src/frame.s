@@ -48,6 +48,7 @@ of_i:   jsr POP_wtlessflash
         jsr POP_checkslice
         jsr POP_shakeloose
 of_sk:  jsr POP_SaveKid
+        jsr POP_DoShad                ; adversaire (garde) : AUTO (ShadCtrl), puis sa physique
         jsr POP_checkstrike
         jsr POP_checkstab
         jsr POP_chgmeters

@@ -404,3 +404,11 @@ personnages, refaits à chaque image, sans conséquence). L'écran reste celui d
 Mesures (niveau 1, salle 3, prince qui court vers le garde) : images alternées ~55 000 (sautée) et ~112 000 (dessinée) : 83 000 en moyenne = 12 images de logique par seconde,
 affichage ~6 images par seconde. Test : `test_cadence_douze_images_par_seconde`, `test_dessin_saute_ne_laisse_pas_de_trace`.
 Carte : tampon d'image `$E6EC`, peel `$E860-$F05F`, `AUTO` `$F060`, `SLOTS` `$FA30`, `DIMC` `$FFB0`.
+
+### E10-1 : le combat (DoShad) et un défaut des fonds de plus de 255 octets
+
+`oric_frame` appelle maintenant `DoShad` de TOPCTRL (adversaire : AUTO `ShadCtrl`, physique, collisions d'épée) comme le `NextFrame` d'origine : le garde bouge,
+attaque, pare et meurt. (`DoShad` existe aussi dans SUBS : `tests/test_start.py` choisit celui de TOPCTRL.)
+Le combat a révélé un défaut du redessin par bandes (E9-2) : l'adresse du fond sauvegardé du personnage suivant n'ajoutait que l'octet bas de l'aire du précédent ;
+au-delà de 255 octets (le garde : 7 colonnes x 38 lignes = 266), les fonds de l'épée et du prince recouvraient celui du garde, d'où des traces au prince.
+Corrigé (`cf_p`, addition sur 16 bits). Test : `test_combat_niveau_2_sans_trace` (niveau 2, salle 4, 5 longueurs de partie, écran = redessin complet).
