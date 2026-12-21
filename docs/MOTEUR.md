@@ -442,3 +442,13 @@ sur la voie A, un par durée en images du jeu (12 par seconde : un ton dure au m
 Le mélangeur du PSG (registre 7) est mémorisé dans `snd_mix` (`clavier.s`), car le balayage du clavier le réécrit à chaque image.
 La musique (`cuesong`) n'est pas faite. Le bloc `NIVEAU` finit en `$F010` (limite `$F068`).
 Test : `test_son_demande_joue_sur_le_psg` (registres du PSG relus dans l'émulateur). Non vérifié à l'oreille.
+
+### E11 : démarrage réel (POP.TAP)
+
+Jusqu'ici le jeu n'existait que chargé par `run_oric.py` (écritures mémoire par l'émulateur). Désormais :
+
+- `src/boot.s` : chargeur de 250 octets environ en `$0500` (le seul contenu de `POP.TAP`, lancé seul par le chargement rapide de Phosphoric). Il active l'overlay (`$0314`), ouvre `1:/POP/BOOT.BIN` par l'API de la LOCI et le lit par enregistrements : type (0 données, 1 remplissage, 2 lancement), adresse, longueur, valeur. Les données passent par la XRAM (blocs de `$4000` au plus) puis sont recopiées en RAM.
+- `tools/boot_oric.py` : fabrique `build/boot/POP.TAP` et `POP/BOOT.BIN` (zéros de `$0400-$04FF` et `$0600-$9FFF`, modules d'origine, stubs, niveau, bibliothèques `$C000`, harnais `$0200`, images de la salle, lancement à `debut`). Il refuse tout segment sur `$0300-$03FF` (registres VIA et LOCI).
+- `make boot [LEVEL=n] [ROOM=k]` fabrique, `make run_boot` ouvre Phosphoric. Le jeu lit ensuite ses salles et ses images dans `POP/` sur la même clé (`build/oric/cle`).
+- Test : `tests/test_boot.py` démarre depuis le TAP et compare l'écran à celui de `run_oric.py` (seules les flammes animées diffèrent).
+- Limite : le niveau et la salle de départ sont fixés à la fabrication de `BOOT.BIN` ; pas encore de menu ni d'écran titre.

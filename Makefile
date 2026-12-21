@@ -6,7 +6,14 @@ ROOM ?= 0
 run_oric:
 	$(PYTHON) tools/run_oric.py --level $(LEVEL) --room $(ROOM)
 
+# make boot [LEVEL=n] [ROOM=k] : fabrique build/boot/POP.TAP et POP/BOOT.BIN (sur la clé de test) ; make run_boot ouvre Phosphoric, le jeu démarre seul depuis POP.TAP
+boot:
+	$(PYTHON) tools/boot_oric.py --level $(LEVEL) --room $(ROOM)
+
+run_boot:
+	$(PYTHON) tools/boot_oric.py --level $(LEVEL) --room $(ROOM) --lancer
+
 test:
 	$(PYTHON) -m pytest tests/ -q -p no:cacheprovider
 
-.PHONY: run_oric test
+.PHONY: run_oric boot run_boot test
