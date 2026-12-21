@@ -1,4 +1,4 @@
-; E7-2 : cadence du jeu, 8 images par seconde (125 000 cycles à 1 MHz ; 12 images par seconde étaient hors de portée avec le garde), par le temporisateur T2 du VIA 6522, sans interruption.
+; E7-2 : cadence du jeu, 9 images par seconde (111 111 cycles à 1 MHz ; 12 images par seconde sont hors de portée avec le garde), par le temporisateur T2 du VIA 6522, sans interruption.
 ; T2 décompte librement (de $FFFF vers 0, puis il repart de $FFFF : son drapeau reste levé après le premier passage par 0).
 ; `oric_cadence_init` le lance au début de l'image ; `oric_cadence`, en fin d'image, en déduit le travail W de l'image
 ; (65 535 - compteur, + 65 536 par passage de T2 par 0, comptés par oric_tick dans la boucle des bandes puis ici avec le drapeau), attend ce qui manque pour atteindre
@@ -9,7 +9,7 @@ VIA_ACR  = $030B
 VIA_IFR  = $030D
 VIA_T2CL = $0308
 VIA_T2CH = $0309
-CAD_P    = 125000 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
+CAD_P    = 111111 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
 
 cad_f:  .byte 0
 cad_w:  .byte 0         ; passages de T2 par 0 déjà comptés (oric_tick)

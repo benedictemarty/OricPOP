@@ -390,3 +390,7 @@ retournée de chaque image (`POP/Dn/NNN.IMG`, lignes lues de droite à gauche, b
 l'emplacement d'image de `bandes.s` est repéré par (table + bit 7, image) ; `LY_OP` bit 6 dit à `lay` que l'image est déjà retournée. La voie ordinaire
 (`oda_cmp` = 0) garde le retournement par `lay`. Mesure : période médiane 117 300 -> 113 600 cycles.
 Carte : tampon d'image `$E6B0`, peel `$E840-$F03F`, `AUTO` `$F040-$F9FF`, `SLOTS` `$FA10`, `DIMC` `$FF90`.
+
+### E9-9 : cadence à 9 images par seconde
+
+Après E9-5 à E9-8 la période médiane avec un garde est de 113 600 cycles : la cadence passe de 8 à 9 images par seconde (111 111 cycles). Test : `test_cadence_neuf_images_par_seconde`.
