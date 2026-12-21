@@ -24,11 +24,11 @@ SORTIE = RACINE / "build/oric/asm"
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
-IMG_BUF = 0xE6F4       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+IMG_BUF = 0xE714       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
 PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
-PEEL_BASE = 0xE868     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
-PEEL_FIN = 0xEE68      # (1536 octets : deux moitiés de 768)
-NIVEAU = 0xEE68        # changement de niveau (tests/start_test.s) : $EE68-$F067
+PEEL_BASE = 0xE888     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
+PEEL_FIN = 0xEE88      # (1536 octets : deux moitiés de 768)
+NIVEAU = 0xEE88        # changement de niveau (tests/start_test.s) : $EE68-$F067
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement

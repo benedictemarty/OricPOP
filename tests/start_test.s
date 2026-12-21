@@ -8,7 +8,7 @@ lv_neuf = ADR_NEUF                 ; 1 : changement de niveau, images de la sall
         * = $C000
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
-PEEL_FIN = $EE68
+PEEL_FIN = $EE88
 PREV_BASE = PREVBASE
         .include "../src/hooks.s"
         .include "../src/input_orig.s"
@@ -29,7 +29,7 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "../src/frame.s"
-        * = $EE68                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
+        * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
 tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
         .if RUN

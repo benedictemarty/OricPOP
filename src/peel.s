@@ -71,6 +71,15 @@ ps_b:
         lda #0                  ; négatif : borné par CL >= 0
         jmp ps_xl
 ps_dr:  lda LY_X
+        bpl ps_xl
+        clc                     ; bord gauche négatif (X >= $80, signé) : dernière colonne = X + largeur - 256 + 1, première = 0
+        adc LY_LARG
+        bcc ps_c                ; toute l'image est à gauche de l'écran
+        clc
+        adc #1
+        ldx #0
+        stx D_N
+        jmp ps_xr
 ps_xl:  sta D_N                 ; bord gauche (borné à 0)
         clc
         adc LY_LARG

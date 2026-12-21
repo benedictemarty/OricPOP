@@ -419,3 +419,17 @@ def test_changement_de_niveau_charge_le_niveau_suivant(modules):
         assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier           # les images de la salle de départ du niveau 3
     finally:
         e.p.terminate()
+
+
+def test_prince_qui_tombe_au_bord_gauche_sans_trace(modules):
+    """Niveau 5, salle 9 : le prince tombe contre le bord gauche (X = 255, c'est-à-dire -1 : seule sa seconde colonne est à l'écran) ;
+    le rectangle sauvegardé doit tenir compte du bord gauche négatif."""
+    data = room.Data()
+    from popdata import level
+    tuiles = level.load(5).room(9).tiles
+    bloc = next((b for b in range(10, 20) if tuiles[b] in (1, 2)), 10)
+    for n in (14, 16, 20):
+        apres, complet, _, _, flammes = executer(modules, 5, data, dessin=True, trames=n, depart=(9, bloc, 255))
+        diff = [k for k in range(len(apres)) if apres[k] != complet[k]
+                and not any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)]
+        assert not diff, (n, len(diff), diff[:10])

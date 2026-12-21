@@ -425,6 +425,11 @@ intermédiaires (princesse, durée restante) ne sont pas faites.
   `charger_image` remplace le chiffre de la table 3 par `gset`, que le début de niveau règle d'après la table `tb_gs` (par niveau).
   (Le jeu d'images précédent était écrasé à chaque niveau : un seul `POP/C3`.)
 - **Mémoire.** Le tampon des fonds sauvegardés passe de 2 Ko à 1,5 Ko (moitiés de 768 octets, `HALF = $0300`) : le jeu d'un combat (garde 266 octets, prince 160,
-  deux épées) tient largement, sinon le dessin ordinaire prend le relais. Les 512 octets libérés (`$EE68-$F067`) reçoivent `rn_niveau` et les deux tables par
+  deux épées) tient largement, sinon le dessin ordinaire prend le relais. Les 512 octets libérés (`$EE88-$F067`, après un décalage de la carte : `IMG_BUF` `$E714`) reçoivent `rn_niveau` et les deux tables par
   niveau (fond du décor, dossier du garde), car la page 2 du harnais ne dépasse pas `$02FF` (`$0300-$03FF` : VIA et LOCI) ; `IMG_BUF` `$E6F4`, AUTO `$F068`.
 - Test : `test_changement_de_niveau_charge_le_niveau_suivant` (niveau 1, `NextLevel` = 3 : niveau, salle de départ, `blueprnt` et images de la salle du niveau 3).
+
+### E10-3 : combat aux niveaux suivants, prince à moitié hors de l'écran à gauche
+Balayage des salles à garde des niveaux 4, 5, 6, 7, 9, 13 et 14 (prince posé dans la salle du garde, 8 à 40 images, écran incrémental = redessin complet).
+Un seul défaut : niveau 5, salle 9, le prince tombe contre le bord gauche (X = 255, soit -1). `peel_rect` prenait X pour la colonne 255 et jugeait le
+rectangle vide : ni fond sauvegardé, ni remise. Corrigé (bord gauche négatif : première colonne 0, dernière = X + largeur - 255). Test : `test_prince_qui_tombe_au_bord_gauche_sans_trace`.
