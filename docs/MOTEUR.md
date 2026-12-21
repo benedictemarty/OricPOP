@@ -452,3 +452,12 @@ Jusqu'ici le jeu n'existait que chargé par `run_oric.py` (écritures mémoire p
 - `make boot [LEVEL=n] [ROOM=k]` fabrique, `make run_boot` ouvre Phosphoric. Le jeu lit ensuite ses salles et ses images dans `POP/` sur la même clé (`build/oric/cle`).
 - Test : `tests/test_boot.py` démarre depuis le TAP et compare l'écran à celui de `run_oric.py` (seules les flammes animées diffèrent).
 - Limite : le niveau et la salle de départ sont fixés à la fabrication de `BOOT.BIN` ; pas encore de menu ni d'écran titre.
+
+### E12 : programme de fin indépendant (FIN.TAP)
+
+Le fond du décor de la princesse (`pacProom`) n'est pas dans le dépôt d'origine, et les bibliothèques du jeu sont pleines : la fin est donc un **programme à part**, avec un fond de nuit conçu pour l'occasion (choix de bmarty).
+
+- `tools/fin_oric.py` compose l'écran : ciel (70 étoiles, lune en croissant), corniche de pierre, mot FIN, puis l'étreinte `Pembrace` d'origine (frames 21 à 33 de la table 2 = images 46 à 58 de `IMG.CHTAB6.B`, réduites au seuil, pieds sur la corniche, centrées sur la colonne 20). Pour chaque image il calcule le rectangle à recopier (union avec l'image précédente, fond compris) : le programme n'a aucun dessin à faire.
+- `src/fin.s` (en `$0600`, 100 octets) : met le mode hires, puis recopie les rectangles de `$2000` vers l'écran avec une attente après chacun, et s'arrête sur le dernier.
+- `src/boot.s` assemblé avec `-DFIN=1` lit `POP/FIN.BIN` : mêmes enregistrements que `BOOT.BIN` (zéros, programme, table, écran de fond), lancement en `$0600`.
+- Limites : le déplacement horizontal `chx` de la séquence n'est pas rejoué (images centrées) ; pas de musique ; le jeu ne lance pas encore la fin tout seul après le niveau 14 (il faudrait charger `FIN.TAP` depuis la clé).

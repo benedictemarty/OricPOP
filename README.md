@@ -22,5 +22,6 @@ python3 -m pytest tests/ -q -p no:cacheprovider
 ## Lancer
 
 - `make run_boot` (ou `make boot` puis `phosphoric --loci --loci-usb build/oric/cle --tape build/boot/POP.TAP --fast-load`) : le jeu démarre seul depuis `POP.TAP`, sans `run_oric.py`.
+- `make run_fin` : le programme de fin indépendant (`FIN.TAP`), un ciel de nuit où la princesse et le prince s'étreignent.
 - `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé, et lance la boucle d'images : flèches gauche/droite/haut/bas et ESPACE (bouton) font agir le prince. Cadence de 12 images par seconde pour la logique du jeu (quand le dessin avec un garde dépasse le budget, un dessin sur deux est sauté : l'affichage tombe alors à 6 images par seconde environ). Le prince clignote quand il bouge (un seul écran hires, pas de double tampon).
 - `make test` : tous les tests.

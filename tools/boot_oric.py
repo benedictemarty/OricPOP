@@ -72,7 +72,7 @@ def fabriquer(niveau=1, salle=0):
     (cle / "POP/BOOT.BIN").write_bytes(enregistrements(segments, lab["debut"]))
     SORTIE.mkdir(parents=True, exist_ok=True)
     chargeur = SORTIE / "boot.bin"
-    subprocess.run(["64tass", "-q", "--nostart", "-o", str(chargeur), str(RACINE / "src/boot.s")], check=True)
+    subprocess.run(["64tass", "-q", "--nostart", "-DFIN=0", "-o", str(chargeur), str(RACINE / "src/boot.s")], check=True)
     tap = SORTIE / "POP.TAP"
     subprocess.run([BIN2TAP, str(chargeur), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "POP"],
                    check=True, stdout=subprocess.DEVNULL)

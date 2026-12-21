@@ -13,7 +13,11 @@ boot:
 run_boot:
 	$(PYTHON) tools/boot_oric.py --level $(LEVEL) --room $(ROOM) --lancer
 
+# make run_fin : le programme de fin indépendant (FIN.TAP : ciel de nuit, étreinte de la princesse)
+run_fin:
+	$(PYTHON) tools/fin_oric.py --lancer
+
 test:
 	$(PYTHON) -m pytest tests/ -q -p no:cacheprovider
 
-.PHONY: run_oric boot run_boot test
+.PHONY: run_oric boot run_boot run_fin test

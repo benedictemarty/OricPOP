@@ -133,5 +133,9 @@ debut_xram:
 op:     sta MIA_OP
         jmp MIA_SPIN            ; retour : A, X
 fd:     .byte 0
-nom:    .text "1:/POP/BOOT.BIN"
+nom:    .if FIN
+        .text "1:/POP/FIN.BIN"
+        .else
+        .text "1:/POP/BOOT.BIN"
+        .endif
 nom_fin:
