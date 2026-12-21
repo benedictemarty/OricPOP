@@ -26,7 +26,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
     data = room.Data()
     modules = ro.construire()
     d = Path(tempfile.mkdtemp(prefix="mes-"))
-    (d / "symboles.inc").write_text("".join(f"POP_{n} = ${ts.symbole(modules, n):04x}\n" for n in ts.NOMS))
+    (d / "symboles.inc").write_text(ts.texte_symboles(modules))
     brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()
     if os.environ.get("DEPART"):      # DEPART=salle,bloc,face : départ du prince ailleurs (essais)
         brut = bytearray(brut)

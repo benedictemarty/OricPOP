@@ -201,21 +201,33 @@ CHSET_NIVEAU = (0, 0, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 4, 5, 5)
 CHSETS_GARDE = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT", "IMG.CHTAB4.SHAD", "IMG.CHTAB4.VIZ")
 
 
-def ecrire_garde(dossier, niveau):
-    """Écrit POP/C3/NNN.IMG : les images de l'adversaire du niveau (table de personnages 3) ; rend le nombre de fichiers."""
+CHIFFRE_GARDE = "3789A"        # dossier POP/C<chiffre> des images de l'adversaire, selon le jeu (CHSETS_GARDE) ; 5 : aucun
+
+
+def chiffre_garde(niveau):
+    """Chiffre du dossier des images de l'adversaire du niveau ('3' si le niveau n'en a pas)."""
     jeu = CHSET_NIVEAU[niveau]
-    sous = Path(dossier) / "C3"
-    sous.mkdir(parents=True, exist_ok=True)
-    ret = Path(dossier) / "D3"
-    ret.mkdir(parents=True, exist_ok=True)
-    for f in [*sous.glob("*.IMG"), *ret.glob("*.IMG")]:
-        f.unlink()
+    return CHIFFRE_GARDE[jeu] if jeu < len(CHSETS_GARDE) else "3"
+
+
+def ecrire_garde(dossier, niveau):
+    """Écrit POP/C<c>/NNN.IMG et POP/D<c>/NNN.IMG (variante retournée) : les images de l'adversaire du niveau, dans le dossier
+    de son jeu (chiffre_garde) ; les autres jeux sont laissés. Rend le nombre de fichiers."""
+    jeu = CHSET_NIVEAU[niveau]
     if jeu >= len(CHSETS_GARDE):
         return 0
+    c = CHIFFRE_GARDE[jeu]
+    sous = Path(dossier) / f"C{c}"
+    ret = Path(dossier) / f"D{c}"
+    sous.mkdir(parents=True, exist_ok=True)
+    ret.mkdir(parents=True, exist_ok=True)
     images = imgtab.load(CHSETS_GARDE[jeu])
     for img in images:
-        (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
-        (ret / f"{img.index:03d}.IMG").write_bytes(fichier_image_retournee(img))
+        for d, f in ((sous, fichier_image), (ret, fichier_image_retournee)):
+            voulu = f(img)
+            fic = d / f"{img.index:03d}.IMG"
+            if not fic.exists() or fic.read_bytes() != voulu:
+                fic.write_bytes(voulu)
     return len(images)
 
 

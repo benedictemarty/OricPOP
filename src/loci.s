@@ -24,7 +24,7 @@ O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
 BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
 BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
-IMG_BUF      = $E6EC        ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF      = $E6F4        ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
 
 charger_salle:
         jsr nom_salle
@@ -82,6 +82,7 @@ nom_salle:
         bpl -
         rts
 
+gset:   .byte '3'          ; chiffre du dossier des images de l'adversaire (table 3), selon le niveau (harnais)
 ci_dst: .word IMG_BUF      ; destination de charger_image (IMG_BUF, ou un emplacement d'image de bandes.s)
 
 ; `charger_image` : A = table de personnage (0 à 6), X = image (1 à 255) ; lit POP/Cn/NNN.IMG dans IMG_BUF
@@ -115,7 +116,10 @@ charger_image:
 +       lsr
         clc
         adc #'0'
-        sta l_nom+8
+        cmp #'3'            ; table 3 : l'adversaire du niveau en cours (gset : '3', '7', '8', '9' ou 'A')
+        bne +
+        lda gset
++       sta l_nom+8
         lda ci_dst
         sta L_PTR
         lda ci_dst+1

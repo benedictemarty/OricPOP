@@ -412,3 +412,19 @@ attaque, pare et meurt. (`DoShad` existe aussi dans SUBS : `tests/test_start.py`
 Le combat a révélé un défaut du redessin par bandes (E9-2) : l'adresse du fond sauvegardé du personnage suivant n'ajoutait que l'octet bas de l'aire du précédent ;
 au-delà de 255 octets (le garde : 7 colonnes x 38 lignes = 266), les fonds de l'épée et du prince recouvraient celui du garde, d'où des traces au prince.
 Corrigé (`cf_p`, addition sur 16 bits). Test : `test_combat_niveau_2_sans_trace` (niveau 2, salle 4, 5 longueurs de partie, écran = redessin complet).
+
+### E10-2 : changement de niveau
+
+La boucle du jeu (harnais `RUN=1`) compare `NextLevel` à `level` après chaque image, comme le `MainLoop` d'origine. Quand ils diffèrent (le prince
+a gravi l'escalier de sortie), `rn_niveau` lit le niveau sur la clé, **`POP/NN00.BIN`** (2304 octets, copie du `LEVELn` d'origine) dans `blueprnt`,
+puis le harnais refait le début de niveau d'origine (`redebut` : `SETINITIALS`, `STARTKID`, `PrepCut`, ...), recharge les images de la salle de départ
+(`charger_decor`) et vide les emplacements d'images (`cm_inval`). Un numéro hors de 1 à 14 relance le niveau en cours (comme l'original). Les scènes
+intermédiaires (princesse, durée restante) ne sont pas faites.
+- **Images de l'adversaire par niveau.** Il y a cinq jeux (garde, squelette, gros garde, ombre, vizir). Ils sont désormais tous sur la clé, chacun dans son
+  dossier : `POP/C3` (garde), `C7` (squelette), `C8` (gros), `C9` (ombre), `CA` (vizir), et leurs variantes retournées `D3`, `D7`, ... (`images_oric.chiffre_garde`).
+  `charger_image` remplace le chiffre de la table 3 par `gset`, que le début de niveau règle d'après la table `tb_gs` (par niveau).
+  (Le jeu d'images précédent était écrasé à chaque niveau : un seul `POP/C3`.)
+- **Mémoire.** Le tampon des fonds sauvegardés passe de 2 Ko à 1,5 Ko (moitiés de 768 octets, `HALF = $0300`) : le jeu d'un combat (garde 266 octets, prince 160,
+  deux épées) tient largement, sinon le dessin ordinaire prend le relais. Les 512 octets libérés (`$EE68-$F067`) reçoivent `rn_niveau` et les deux tables par
+  niveau (fond du décor, dossier du garde), car la page 2 du harnais ne dépasse pas `$02FF` (`$0300-$03FF` : VIA et LOCI) ; `IMG_BUF` `$E6F4`, AUTO `$F068`.
+- Test : `test_changement_de_niveau_charge_le_niveau_suivant` (niveau 1, `NextLevel` = 3 : niveau, salle de départ, `blueprnt` et images de la salle du niveau 3).

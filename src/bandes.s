@@ -14,7 +14,7 @@
 BANDE = 6
 ME = 4                          ; personnages composés en même temps
 SL_SZ = $160                    ; octet par emplacement d'image : 2 + 8 colonnes x 41 lignes au plus
-HALF = $0400                    ; moitié du tampon peel (2 Ko)
+HALF = $0300                    ; moitié du tampon peel (1,5 Ko : 768 octets chacune)
 
 ; structures de 6 octets : colonne, largeur, ligne courante, ligne de fin, adresse du tampon
 ; anciens fonds : 6 x j (j < 6) ; nouveaux : 36 + 6 x k (k < ME)

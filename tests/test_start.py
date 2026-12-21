@@ -69,13 +69,17 @@ def cle_personnages():
 
 def cle_salles(niveau, salles):
     """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue),
-    et POP/C3 : les images de l'adversaire de ce niveau."""
+    POP/NN00.BIN (le niveau) et les images de l'adversaire de ce niveau (POP/C3, C7, C8, C9 ou CA)."""
     cle = cle_personnages()
-    marque = cle / "POP/C3/NIVEAU"
-    if not marque.exists() or marque.read_text() != str(niveau):
+    marque = cle / f"POP/C{io.chiffre_garde(niveau)}/OK"
+    if not marque.exists():
         io.ecrire_garde(cle / "POP", niveau)
-        marque.write_text(str(niveau))
+        marque.write_text("1")
     data = room.Data()
+    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()      # le niveau lui-même : POP/NN00.BIN (changement de niveau)
+    f0 = cle / f"POP/{niveau:02d}00.BIN"
+    if not f0.exists() or f0.read_bytes() != brut:
+        f0.write_bytes(brut)
     for k in salles:
         f = cle / f"POP/{niveau:02d}{k:02d}.BIN"
         voulu = io.fichier_salle(niveau, k, data)
@@ -85,13 +89,22 @@ def cle_salles(niveau, salles):
     return cle
 
 
+def texte_symboles(modules):
+    """symboles.inc du harnais : adresses POP_*, et la macro des tables par niveau (fond du décor, dossier des images du garde)."""
+    data = room.Data()
+    bg = ", ".join(str(data.bgset1[n]) for n in range(15))
+    gs = ", ".join(f"'{io.chiffre_garde(n)}'" for n in range(15))
+    return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
+            + "ADR_NIV = $02F8\nADR_NEUF = $02F9\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n")
+
+
 def lire(e, adr, n):
     return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
 
 def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0, salle_apres=0, depart=None):
     d = Path(tempfile.mkdtemp(prefix="start-"))
-    (d / "symboles.inc").write_text("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS))
+    (d / "symboles.inc").write_text(texte_symboles(modules))
     brut = d / "brut.bin"
     octets = bytearray((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     if depart:      # (salle, bloc, face) de départ du prince, à la place de ceux du niveau
@@ -362,3 +375,47 @@ def test_combat_niveau_2_sans_trace(modules):
         diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
         assert not diff, (n, len(diff), diff[:10])
     assert any(p["TAB"] == 3 and p["IMG"] & 0x7F for p in DERNIER_MID), DERNIER_MID     # le garde est dessiné
+
+
+def test_changement_de_niveau_charge_le_niveau_suivant(modules):
+    """Le jeu (harnais RUN) tourne au niveau 1 ; NextLevel = 3 (sortie du niveau) : le niveau 3 est lu sur la clé (POP/0300.BIN),
+    le début de niveau d'origine est refait (salle de départ, décor de cette salle) et le jeu reprend."""
+    import time
+    import run_oric
+    data = room.Data()
+    e = run_oric.lancer(1, fenetre=False, suivants=(2,))
+    try:
+        def arret():
+            e.p.stdin.write("pause\n")
+            e.p.stdin.flush()
+            e.attendre("EVT stopped")
+
+        def reprise():
+            e.p.stdin.write("continue\n")
+            e.p.stdin.flush()
+        time.sleep(1.5)
+        arret()
+        assert lire(e, symbole(modules, "level"), 1)[0] == 1
+        e.cmd(f"write {symbole(modules, 'NextLevel'):X} 03", prefixe="OK")
+        reprise()
+        brut = (popdata.LEVELS_DIR / "LEVEL3").read_bytes()
+        for _ in range(40):
+            time.sleep(0.5)
+            arret()
+            vu = (lire(e, symbole(modules, "level"), 1)[0], lire(e, symbole(modules, "VisScrn"), 1)[0])
+            if vu == (3, brut[2048 + 64]):
+                break
+            reprise()
+        else:
+            raise AssertionError(f"le niveau 3 n'est pas atteint : (niveau, salle) = {vu}")
+        assert lire(e, symbole(modules, "level"), 1)[0] == 3
+        assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
+        depart = brut[2048 + 64]
+        assert lire(e, symbole(modules, "VisScrn"), 1)[0] == depart
+        reprise()
+        time.sleep(1.0)
+        arret()
+        fichier = io.fichier_salle(3, depart, data)
+        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier           # les images de la salle de départ du niveau 3
+    finally:
+        e.p.terminate()

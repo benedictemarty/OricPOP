@@ -18,14 +18,14 @@ import relocate_oric as ro  # noqa: E402
 import test_start as ts  # noqa: E402
 
 
-def lancer(niveau, capture=None, salle=0):
+def lancer(niveau, capture=None, salle=0, fenetre=None, suivants=(1,)):
     from popdata import room
     import popdata
     import images_oric as io
     data = room.Data()
     modules = ro.construire()
     d = Path(tempfile.mkdtemp(prefix="run-"))
-    (d / "symboles.inc").write_text("".join(f"POP_{n} = ${ts.symbole(modules, n):04x}\n" for n in ts.NOMS))
+    (d / "symboles.inc").write_text(ts.texte_symboles(modules))
     brut = bytearray((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     if salle:       # le prince part de cette salle, sur la première case de sol de la rangée du milieu (blocs 10 à 19)
         from popdata import level
@@ -42,7 +42,10 @@ def lancer(niveau, capture=None, salle=0):
     adr_stubs, oct_stubs = ro.stubs()
     (d / "stubs.bin").write_bytes(oct_stubs)
     extra = ["--screenshot-at", f"6000000:{capture}"] if capture else []
-    e = ph.Emu(ts.cle_salles(niveau, range(1, 25)), fenetre=not capture, extra=extra)   # toutes les salles du niveau (changements de salle)
+    for n in suivants:      # niveaux suivants : leur fichier de niveau, leurs salles et les images de leur adversaire (sortie de niveau)
+        if 1 <= niveau + n <= 14:
+            ts.cle_salles(niveau + n, range(1, 25))
+    e = ph.Emu(ts.cle_salles(niveau, range(1, 25)), fenetre=(not capture) if fenetre is None else fenetre, extra=extra)   # toutes les salles du niveau (changements de salle)
     e.overlay()
     e.cmd(f"load-mem {d / 'zero.bin'} 400")
     for nom, (adr, _, _) in modules.items():

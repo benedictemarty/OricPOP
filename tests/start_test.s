@@ -2,11 +2,13 @@
 ; Les symboles POP_* viennent de symboles.inc ; paramètres par -D : LEVELNO, BGSET, KIDSWORD.
         .cpu "6502"
         .include "symboles.inc"
+lv_niv = ADR_NIV                   ; niveau en cours (changement de niveau)
+lv_neuf = ADR_NEUF                 ; 1 : changement de niveau, images de la salle à charger
         .if DRAW && LIBS            ; partie 1 : bibliothèques, en $C000 (le harnais est assemblé à part, en HARNAIS)
         * = $C000
         .include "../src/zp.s"
 ROOM_IMG = ROOMIMG
-PEEL_FIN = $F060
+PEEL_FIN = $EE68
 PREV_BASE = PREVBASE
         .include "../src/hooks.s"
         .include "../src/input_orig.s"
@@ -27,6 +29,30 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "../src/frame.s"
+        * = $EE68                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
+tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
+tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
+        .if RUN
+; Changement de niveau (LoadNextLevel d'origine, sans les scènes) : lit POP/NN00.BIN (le niveau) dans blueprnt, le début de niveau
+; (redebut) refait le reste. Niveau illégal : on recommence le niveau en cours.
+rn_niveau:
+        lda POP_NextLevel
+        beq rn_ill
+        cmp #15
+        bcc rn_ok
+rn_ill: lda POP_level
+rn_ok:  sta lv_niv
+        ldx #0
+        jsr nom_salle              ; A = niveau, X = salle 0 : "1:/POP/NN00.BIN"
+        lda #<BLUEPRINT
+        sta L_PTR
+        lda #>BLUEPRINT
+        sta L_PTR+1
+        jsr charger
+        lda #1
+        sta lv_neuf
+        rts
+        .endif
         .else
         .if DRAW
         .include "libs.inc"         ; adresses des bibliothèques, relevées à l'assemblage de la partie 1
@@ -51,6 +77,11 @@ debut:  sei
         lda #30
         sta $BFDF
         .endif
+        lda #LEVELNO              ; (lv_niv, lv_neuf : fin de la page 2, hors du harnais)
+        sta lv_niv
+        lda #0
+        sta lv_neuf
+redebut:
         lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
         sta $0314
         ldx #$FF
@@ -62,18 +93,31 @@ debut:  sei
         sta $0500,x
         inx
         bne -
-        lda #LEVELNO
-        sta POP_level
-        sta POP_NextLevel
+        ldx lv_niv                ; niveau en cours (changement de niveau : le harnais le relance avec le suivant)
+        stx POP_level
+        stx POP_NextLevel
+        .if DRAW
+        lda tb_gs,x               ; dossier des images de l'adversaire de ce niveau
+        sta gset
+        .endif
         jsr POP_SETINITIALS       ; niveau brut -> état de départ (E6.4a)
+        .if DRAW
+        ldx lv_niv
+        lda tb_bg,x
+        .else
         lda #BGSET
+        .endif
         sta POP_BGset1
         lda #$80
         sta POP_yellowflag
         lda #86
         sta POP_ShadFace
-        lda #KIDSWORD
-        sta POP_gotsword
+        ldx lv_niv
+        lda #0                    ; l'épée : dès le niveau 2
+        cpx #1
+        beq +
+        lda #1
++       sta POP_gotsword
         lda #2
         sta POP_ShadID
         jsr POP_initialguards
@@ -94,6 +138,17 @@ debut:  sei
         .if DRAW
         lda POP_VisScrn
         sta oric_salle             ; salle dont les images sont chargées (par le script de test)
+        .if RUN
+        lda lv_neuf                ; niveau suivant : ses images de salle ne sont pas encore en mémoire
+        beq +
+        jsr cm_inval
+        ldx POP_VisScrn
+        lda POP_level
+        jsr charger_decor
+        lda #0
+        sta lv_neuf
++
+        .endif
         lda #<PEELBASE             ; tampon des fonds sauvegardés : juste après le fichier d'images de la salle
         sta peel_base
         lda #>PEELBASE
@@ -115,7 +170,11 @@ deco:
         jsr oric_cadence_init
 rn_jeu: jsr oric_frame              ; jeu : image après image, sans fin, 12 images par seconde
         jsr oric_cadence
-        jmp rn_jeu
+        lda POP_NextLevel          ; le prince est sorti du niveau ? (MainLoop d'origine : NextLevel != level)
+        cmp POP_level
+        beq rn_jeu
+        jsr rn_niveau
+        jmp redebut
         .endif
         .if FRAMES
         .if PACE

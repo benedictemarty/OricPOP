@@ -61,7 +61,7 @@ class Emu:
         self.p.wait(timeout=10)
 
 
-NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat")
+NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_decor", "nom_salle", "charger", "L_PTR", "rn_niveau", "tb_bg", "tb_gs")
 
 
 def assembler_en_deux(src, defs, include, dessin):
@@ -72,6 +72,6 @@ def assembler_en_deux(src, defs, include, dessin):
         b, lab = assembler(src, [*defs, "LIBS=0"], include=include)
         return None, b, lab
     b1, lab1 = assembler(src, [*defs, "LIBS=1"], include=include)
-    (include / "libs.inc").write_text("".join(f"{n} = ${lab1[n]:04x}\n" for n in NOMS_BIBLIOTHEQUES))
+    (include / "libs.inc").write_text("".join(f"{n} = ${lab1[n]:04x}\n" for n in NOMS_BIBLIOTHEQUES if n in lab1))
     b2, lab2 = assembler(src, [*defs, "LIBS=0"], include=include)
     return b1, b2, lab2

@@ -55,6 +55,7 @@ def blocs(modules, tmp):
           ("emplacements d'images (SLOTS)", 0xFA30, 4 * 0x160),
           ("antémémoire des dimensions (DIMC)", 0xFFB0, 64),
           ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
+          ("changement de niveau (harnais)", ro.NIVEAU, 0xF068 - ro.NIVEAU),
           ("bibliothèques HAL", ro.HAL, taille_hal(tmp))]
     return b
 
