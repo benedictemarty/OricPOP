@@ -24,10 +24,10 @@ SORTIE = RACINE / "build/oric/asm"
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
-IMG_BUF = 0xE6B0       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+IMG_BUF = 0xE6EC       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
 PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
-PEEL_BASE = 0xE840     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
-PEEL_FIN = 0xF040
+PEEL_BASE = 0xE860     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
+PEEL_FIN = 0xF060
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -38,7 +38,7 @@ ORDRE = [("GRAFIX", "grafix"), ("TABLES", "tables"), ("FRAMEADV", "frameadv"), (
          ("CTRL", "ctrl"), ("COLL", "coll"), ("MOVER", "mover"), ("MISC", "misc"), ("TOPCTRL", "topctrl"),
          ("AUTO", "auto")]
 # modules placés à une adresse fixe, hors de la zone basse (pleine) : AUTO (garde, 2497 octets) dans la RAM haute
-ABSOLUS = {"AUTO": 0xF040}
+ABSOLUS = {"AUTO": 0xF060}
 ALIGNES = set()
 # le code d'origine suppose ces zones alignées sur une page (blueprnt = $B700, imlists = $AC00, etc.)
 PAGES = {"imlists", "salle0", "redbufs", "mobtables"}

@@ -33,7 +33,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
         brut[2048 + 0x40:2048 + 0x43] = bytes(int(v) for v in os.environ["DEPART"].split(","))
     (d / "brut.bin").write_bytes(brut)
     libs, binf, lab = ph.assembler_en_deux(RACINE / "tests/start_test.s",
-        [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", "DRAW=1", "RUN=0", f"FRAMES={trames}", "PACE=0",
+        [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", "DRAW=1", "RUN=0", f"FRAMES={trames}", f"PACE={os.environ.get('PACE', '0')}",
          f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}", f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}",
          f"HARNAIS={ro.HARNAIS}"], d, True)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))

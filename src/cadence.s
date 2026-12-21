@@ -1,4 +1,4 @@
-; E7-2 : cadence du jeu, 9 images par seconde (111 111 cycles à 1 MHz ; 12 images par seconde sont hors de portée avec le garde), par le temporisateur T2 du VIA 6522, sans interruption.
+; E7-2 : cadence du jeu, 12 images par seconde (83 332 cycles à 1 MHz ; quand le dessin dépasse le budget, frame.s saute un dessin sur deux et le retard est rattrapé), par le temporisateur T2 du VIA 6522, sans interruption.
 ; T2 décompte librement (de $FFFF vers 0, puis il repart de $FFFF : son drapeau reste levé après le premier passage par 0).
 ; `oric_cadence_init` le lance au début de l'image ; `oric_cadence`, en fin d'image, en déduit le travail W de l'image
 ; (65 535 - compteur, + 65 536 par passage de T2 par 0, comptés par oric_tick dans la boucle des bandes puis ici avec le drapeau), attend ce qui manque pour atteindre
@@ -9,9 +9,12 @@ VIA_ACR  = $030B
 VIA_IFR  = $030D
 VIA_T2CL = $0308
 VIA_T2CH = $0309
-CAD_P    = 111111 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
+CAD_P    = 83332 - 140   ; période visée, moins les cycles du calcul et de l'attente (réglé par test_cadence_douze_images_par_seconde)
 
 cad_f:  .byte 0
+cad_d:  .byte 0         ; retard accumulé en cycles (16 bits) : rattrapé par les images suivantes, qui n'attendent pas (frame.s saute alors un dessin)
+cad_dh: .byte 0
+cad_sk: .byte 0         ; 1 : le dessin de l'image précédente a été sauté
 cad_w:  .byte 0         ; passages de T2 par 0 déjà comptés (oric_tick)
 cad_h:  .byte 0
 cad_l:  .byte 0
@@ -76,8 +79,35 @@ oc_pw:  sta cad_f
         sec
         sbc cad_f
         sta cad_r2
+        sec                     ; moins le retard déjà accumulé
+        lda cad_r0
+        sbc cad_d
+        sta cad_r0
+        lda cad_r1
+        sbc cad_dh
+        sta cad_r1
+        lda cad_r2
+        sbc #0
+        sta cad_r2
 oc_pos: lda cad_r2
-        bmi oc_fin              ; en retard : pas d'attente
+        bpl oc_hr
+        sec                     ; en retard : le retard devient -R (au plus 65 535), pas d'attente
+        lda #0
+        sbc cad_r0
+        sta cad_d
+        lda #0
+        sbc cad_r1
+        sta cad_dh
+        lda #0
+        sbc cad_r2
+        beq oc_fin
+        lda #$FF
+        sta cad_d
+        sta cad_dh
+        jmp oc_fin
+oc_hr:  lda #0                  ; à l'heure : plus de retard
+        sta cad_d
+        sta cad_dh
 oc_att: lda cad_r2
         bne oc_gros
         lda cad_r1

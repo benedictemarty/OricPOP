@@ -51,24 +51,21 @@ cm_ch:   .byte 0
 cm_x:    .byte 0
 cm_y:    .byte 0
 
-; cm_a = A x X (produit 8 x 8 -> 16 bits par décalages : ~100 cycles au lieu d'une addition par unité de X)
-cm_mul: stx cm_t
-        sta D_T
+; cm_a = A x X : 0 puis cm_a += A x X
+cm_mul: sta D_T
         lda #0
-        ldx #8
-        lsr cm_t
--       bcc +
+        sta cm_a
+        sta cm_a+1
+        lda D_T
+        jmp cm_mul2
+cm_t:   .byte 0
+; A = 6 x A (A <= 21)
+cm_x6:  asl
+        sta D_T
+        asl
         clc
         adc D_T
-+       ror
-        ror cm_t
-        dex
-        bne -
-        sta cm_a+1
-        lda cm_t
-        sta cm_a
         rts
-cm_t:   .byte 0
 cs_tab: .byte 0
 
 ; Image oda_ei de la table oda_tab dans l'emplacement cm_k (relue seulement si elle n'y est pas) ; LY_IMG, LY_LARG, LY_HAUT réglés.
@@ -143,11 +140,7 @@ cm_store:
         rts                         ; rien à dessiner : le personnage est ignoré
 +       lda cm_k                    ; en_ly + 12 x k
         asl
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax
         ldy #0
 -       lda LY_IMG,y
@@ -167,11 +160,7 @@ cm_store:
         bne st_fin
         lda cm_k
         asl
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax
         ldy #12
 -       lda en_ly,x
@@ -189,11 +178,7 @@ st_fin: ldx cm_k
         lda pl_bot
         sta en_bot,x
         txa                         ; nouvelle structure : 36 + 6 x k
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         tax
         lda pl_xl
@@ -307,11 +292,7 @@ cf_s:   lda cm_old                  ; structures des anciens fonds, l'un derriè
         lda peel_n
         beq cf_n
 cf_o:   lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax                         ; X = 6 x j
         lda cm_j
         asl
@@ -352,11 +333,7 @@ cf_n:   lda cm_new                  ; adresses des nouveaux fonds
         lda #0
         sta cm_j
 cf_p:   lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         tay                         ; Y = 36 + 6 x k
         lda D_SRC
@@ -404,11 +381,7 @@ cf_ms:  inx
 cf_q:   lda en_st,x
         bne cf_qs
         txa
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tay
         lda cm_s+2,y
         cmp cm_l0
@@ -436,11 +409,7 @@ cf_r:   lda cm_j
         beq cf_d
         dec cm_j
         lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax
         clc
         jsr cm_band
@@ -451,11 +420,7 @@ cf_d:   lda cm_nb
 cf_d2:  lda #0                      ; sauvegarde puis dessin de chaque personnage, dans l'ordre
         sta cm_j
 cf_e:   lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         tax
         sec
@@ -479,11 +444,7 @@ cf_e:   lda cm_j
         sta cm_y
         lda cm_j                    ; paramètres du personnage : en_ly + 12 x j
         asl
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax
         ldy #0
 -       lda en_ly,x
@@ -514,11 +475,7 @@ cf_t:   stx cm_j
         asl
         sta cm_x                    ; 4 x k
         txa
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         tay                         ; 36 + 6 x k
         ldx cm_x
@@ -667,11 +624,7 @@ cm_bgband:
         lda #0
         sta cm_j
 bb_l:   lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #60
         tay
         lda cm_s+3,y                ; bas <= l0 : au-dessus de la bande
@@ -765,11 +718,7 @@ sx_k1:  lda en_st,x
         jmp sx_nk
 sx_k2:
         lda cm_j                    ; structure du nouveau rectangle de ce personnage : 36 + 6 x k
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         sta cm_x
         lda #0
@@ -783,11 +732,7 @@ sx_m:   lda cm_y
         lda en_st,x
         bne sx_mn
         txa
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #36
         tay
         ldx cm_x
@@ -800,11 +745,7 @@ sx_b:   lda #0                      ; images bg
 sx_bb:  lda cm_y
         cmp cm_nb
         bcs sx_o
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         adc #60
         tay
         ldx cm_x
@@ -824,11 +765,7 @@ sx_o1:          cmp cm_j
         lda en_st,x
         bne sx_on
         txa
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tay
         ldx cm_x
         jsr cm_isect
@@ -859,11 +796,7 @@ sx_end: rts
 ; Fond du personnage immobile cm_j : de l'ancienne moitié vers la nouvelle ; ses deux structures n'ont plus de lignes à traiter.
 cm_recopie:
         lda cm_j
-        asl
-        sta D_T
-        asl
-        clc
-        adc D_T
+        jsr cm_x6
         tax                         ; X = 6 x j (ancien)
         adc #36                     ; (retenue effacée par le asl du dessus)
         tay                         ; Y = 36 + 6 x j (nouveau)

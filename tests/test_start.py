@@ -277,16 +277,17 @@ def test_scene_immobile_ne_redessine_pas_le_prince(modules):
     assert not [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
 
 
-def test_cadence_neuf_images_par_seconde(modules):
-    """Avec la cadence (T1 du VIA), chaque image dure 111 111 cycles que la scène soit immobile (trame courte) ou non."""
+def test_cadence_douze_images_par_seconde(modules):
+    """Avec la cadence (T2 du VIA), chaque image dure 83 332 cycles que la scène soit immobile (trame courte) ou non ; quand le dessin
+    dépasse le budget (garde dans la salle), le retard est rattrapé en sautant un dessin sur deux : 12 images de logique par seconde en moyenne."""
     data = room.Data()
     _, _, _, c20, _ = executer(modules, 9, data, dessin=True, trames=20, cadence=1)
     _, _, _, c50, _ = executer(modules, 9, data, dessin=True, trames=50, cadence=1)
-    assert abs((c50 - c20) / 30 - 111111) < 400, (c50 - c20) / 30
-    _, _, _, d20, _ = executer(modules, 1, data, dessin=True, trames=20, cadence=1, touche=(7, 0x10, 1))
-    _, _, _, d50, _ = executer(modules, 1, data, dessin=True, trames=50, cadence=1, touche=(7, 0x10, 1))
-    # niveau 1, le prince court : jamais plus vite que 9 images/s, et une image lourde (au-delà de 131 000 cycles) n'est pas allongée
-    assert 111111 - 400 < (d50 - d20) / 30 < 160000, (d50 - d20) / 30
+    assert abs((c50 - c20) / 30 - 83332) < 400, (c50 - c20) / 30
+    _, _, _, d20, _ = executer(modules, 1, data, dessin=True, trames=40, cadence=1, touche=(7, 0x10, 1), depart=(3, 11, 0))
+    _, _, _, d50, _ = executer(modules, 1, data, dessin=True, trames=120, cadence=1, touche=(7, 0x10, 1), depart=(3, 11, 0))
+    # niveau 1, salle 3 : le garde fait dépasser 83 332 cycles au dessin ; la logique tourne à 10 à 12 images par seconde en moyenne (un dessin sauté sur deux au plus)
+    assert 83332 - 400 < (d50 - d20) / 80 < 100000, (d50 - d20) / 80
 
 
 def test_changement_de_salle_recharge_les_images(modules):
@@ -329,3 +330,17 @@ def test_le_garde_du_niveau_1_est_dessine_et_ne_laisse_pas_de_trace(modules):
         return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
     diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
     assert not diff, (len(diff), diff[:20], etat)
+
+
+def test_dessin_saute_ne_laisse_pas_de_trace(modules):
+    """Avec la cadence et le garde, un dessin sur deux est sauté : après l'une des deux images consécutives (celle dont le dessin a eu lieu)
+    l'écran est celui du redessin complet de l'état du jeu."""
+    data = room.Data()
+    mini = None
+    for n in (90, 91):
+        apres, complet, etat, _, flammes = executer(modules, 1, data, dessin=True, trames=n, cadence=1, touche=(7, 0x10, 1), depart=(3, 11, 0))
+        def flamme(k, flammes=flammes):
+            return any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)
+        diff = [k for k in range(len(apres)) if apres[k] != complet[k] and not flamme(k)]
+        mini = len(diff) if mini is None else min(mini, len(diff))
+    assert mini == 0, mini

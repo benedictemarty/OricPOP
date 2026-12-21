@@ -394,3 +394,13 @@ Carte : tampon d'image `$E6B0`, peel `$E840-$F03F`, `AUTO` `$F040-$F9FF`, `SLOTS
 ### E9-9 : cadence à 9 images par seconde
 
 Après E9-5 à E9-8 la période médiane avec un garde est de 113 600 cycles : la cadence passe de 8 à 9 images par seconde (111 111 cycles). Test : `test_cadence_neuf_images_par_seconde`.
+
+### E9-10 : logique à 12 images par seconde, dessin sauté en cas de retard
+
+Avec un garde, une image complète (logique 36 000 + dessin 75 000 cycles) dépasse le budget de 83 332 cycles. Au lieu de ralentir le jeu (E9-6, E9-9),
+la cadence accumule le retard (`cad_d`/`cad_dh`, 16 bits, rattrapé par les images suivantes qui n'attendent pas) et `oric_frame` saute le `oric_drawall` de l'image
+quand le retard dépasse 16 000 cycles, si l'image précédente a été dessinée, s'il n'y a pas d'essuyage et si le décor ne demande que des flammes (`fg` : avant-plans des
+personnages, refaits à chaque image, sans conséquence). L'écran reste celui de l'image précédente, les fonds sauvegardés aussi : le dessin suivant est correct.
+Mesures (niveau 1, salle 3, prince qui court vers le garde) : images alternées ~55 000 (sautée) et ~112 000 (dessinée) : 83 000 en moyenne = 12 images de logique par seconde,
+affichage ~6 images par seconde. Test : `test_cadence_douze_images_par_seconde`, `test_dessin_saute_ne_laisse_pas_de_trace`.
+Carte : tampon d'image `$E6EC`, peel `$E860-$F05F`, `AUTO` `$F060`, `SLOTS` `$FA30`, `DIMC` `$FFB0`.

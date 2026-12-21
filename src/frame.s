@@ -85,5 +85,31 @@ of_fast:
         sta POP_SCRNUM
         jsr POP_addchars
         jsr POP_fast
+        lda cad_sk                  ; l'image précédente n'a pas été dessinée : on dessine
+        bne of_dr
+        lda cad_dh                  ; en retard de plus de 16 000 cycles ?
+        cmp #$40
+        bcc of_dr
+        lda POP_wipeX               ; rien d'autre que des personnages et des flammes à redessiner ? (fg : avant-plans des personnages, refaits à chaque image)
+        bne of_dr
+        ldx POP_bgX
+        beq of_sk2
+of_bgc: lda POP_bgIMG,x
+        and #$7F
+        cmp #$52
+        bcc of_dr
+        cmp #$57
+        bcc of_fl
+        cmp #$61
+        bcc of_dr
+        cmp #$65
+        bcs of_dr
+of_fl:  dex
+        bne of_bgc
+of_sk2: lda #1                      ; dessin sauté : la logique tient la cadence, l'écran reste celui de l'image précédente
+        sta cad_sk
+        rts
+of_dr:  lda #0
+        sta cad_sk
         jmp oric_drawall            ; liste mid seule : le décor reste à l'écran
 oric_salle: .byte 0                 ; salle dont les images sont en ROOM_IMG
