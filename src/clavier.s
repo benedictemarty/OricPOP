@@ -23,7 +23,7 @@ kb_scan:
         sta VIA_PCR
         lda #$DD
         sta VIA_PCR
-        lda #$7F
+        lda snd_mix             ; mélangeur du son en cours ($7F : silence ; son.s)
         sta VIA_A
         lda #$FD
         sta VIA_PCR
@@ -59,3 +59,4 @@ ks_lig: sty VIA_B
 
 kb_bit: .byte 1, 2, 4, 8, $10, $20, $40, $80
 kb_mat: .fill 8
+snd_mix: .byte $7F              ; mélangeur du PSG (registre 7) : $7F silence ; réglé par son.s

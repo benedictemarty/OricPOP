@@ -433,3 +433,12 @@ intermédiaires (princesse, durée restante) ne sont pas faites.
 Balayage des salles à garde des niveaux 4, 5, 6, 7, 9, 13 et 14 (prince posé dans la salle du garde, 8 à 40 images, écran incrémental = redessin complet).
 Un seul défaut : niveau 5, salle 9, le prince tombe contre le bord gauche (X = 255, soit -1). `peel_rect` prenait X pour la colonne 255 et jugeait le
 rectangle vide : ni fond sauvegardé, ni remise. Corrigé (bord gauche négatif : première colonne 0, dernière = X + largeur - 255). Test : `test_prince_qui_tombe_au_bord_gauche_sans_trace`.
+
+### E10-4 : les sons (PSG AY-3-8912)
+`src/son.s` remplace `SOUND.S` d'origine : `ZEROSOUND`, `ADDSOUND` (entrées de SPECIALK, `ro.stubs(son=True)`) et `PLAYBACK` (entrée de SOUND) sautent en tête du
+bloc `NIVEAU` (`$EE88`). `oric_frame` appelle `playback` puis `zerosound` en début d'image, comme `MainLoop`. Le dernier son demandé démarre ; ses tons
+(`tools/sons_oric.py` : les 20 effets de `hal_build.SOUNDS` du portage Neo6502, bascule du haut-parleur = 13 + milieu x (9 x interne + 10) cycles) sont joués
+sur la voie A, un par durée en images du jeu (12 par seconde : un ton dure au moins 83 ms) ; un ton de moins de 10 ms devient un déclic de bruit.
+Le mélangeur du PSG (registre 7) est mémorisé dans `snd_mix` (`clavier.s`), car le balayage du clavier le réécrit à chaque image.
+La musique (`cuesong`) n'est pas faite. Le bloc `NIVEAU` finit en `$F010` (limite `$F068`).
+Test : `test_son_demande_joue_sur_le_psg` (registres du PSG relus dans l'émulateur). Non vérifié à l'oreille.

@@ -130,7 +130,7 @@ def reecrire(texte, nom):
     return texte
 
 
-def stubs():
+def stubs(son=False):
     """Remplacement des modules non portés (AUTO, SPECIALK, SOUND, MASTER) : des `rts` ; rend (adresse, octets).
     Toute entrée de leurs tables de sauts (3 octets) tombe sur un `rts`."""
     octets = bytearray([0x60]) * STUBS_TAILLE
@@ -139,6 +139,9 @@ def stubs():
     for entree, i in ENTREES_SPECIALK.items():
         o = STUB_DECALAGES["specialk"] + 3 * i
         octets[o:o + 3] = bytes([0x4C, *(HAL + 3 * entree).to_bytes(2, "little")])
+    if son:     # sons (src/son.s, en tête du bloc NIVEAU) : ZEROSOUND, ADDSOUND (entrées de SPECIALK), PLAYBACK (entrée de SOUND)
+        for o, entree in ((STUB_DECALAGES["specialk"] + 6, 0), (STUB_DECALAGES["specialk"] + 9, 3), (STUB_DECALAGES["sound"], 6)):
+            octets[o:o + 3] = bytes([0x4C, *(NIVEAU + entree).to_bytes(2, "little")])
     return DONNEES["stubs"], bytes(octets)
 
 

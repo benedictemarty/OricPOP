@@ -39,7 +39,7 @@ def lancer(niveau, capture=None, salle=0, fenetre=None, suivants=(1,)):
                               f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}", f"HARNAIS={ro.HARNAIS}"], d, True)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
     (d / "zero.bin").write_bytes(bytes(0x9C00))
-    adr_stubs, oct_stubs = ro.stubs()
+    adr_stubs, oct_stubs = ro.stubs(True)
     (d / "stubs.bin").write_bytes(oct_stubs)
     extra = ["--screenshot-at", f"6000000:{capture}"] if capture else []
     for n in suivants:      # niveaux suivants : leur fichier de niveau, leurs salles et les images de leur adversaire (sortie de niveau)

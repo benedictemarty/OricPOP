@@ -6,6 +6,8 @@
 ; Perd tout.
 
 oric_frame:
+        jsr POP_playback              ; sons demandés à l'image précédente (SOUND d'origine : PLAYBACK puis ZEROSOUND)
+        jsr POP_zerosound
         jsr LIRE_TOUCHES              ; touches : POP_kbdX, POP_kbdY, POP_BTN0 (défini par l'inclusion : oric_input ou oric_input_map)
         lda #0
         sta POP_ChgKidStr

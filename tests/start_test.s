@@ -30,6 +30,7 @@ LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le ha
         .endif
         .include "../src/frame.s"
         * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
+        .include "../src/son.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
 tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
         .if RUN

@@ -38,7 +38,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
          f"HARNAIS={ro.HARNAIS}"], d, True)
     (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
     (d / "zero.bin").write_bytes(bytes(0x9C00))
-    adr_stubs, oct_stubs = ro.stubs()
+    adr_stubs, oct_stubs = ro.stubs(True)
     (d / "stubs.bin").write_bytes(oct_stubs)
     e = ph.Emu(ts.cle_salles(niveau, [brut[2048 + 0x40]]))
     try:
