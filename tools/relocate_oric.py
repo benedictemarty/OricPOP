@@ -29,6 +29,7 @@ PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (
 PEEL_BASE = 0xE888     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
 PEEL_FIN = 0xEE88      # (1536 octets : deux moitiés de 768)
 NIVEAU = 0xEE88        # changement de niveau (tests/start_test.s) : $EE68-$F067
+ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son.s) : +9 niveau relancé, +12 nouvelle partie
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -110,6 +111,18 @@ def carte():
     return adr
 
 
+# sorties d'origine de TOPCTRL (étiquette -> entrée du bloc NIVEAU) : elles finissaient dans la MainLoop de l'Apple II, avec ses
+# écrans et ses fichiers ; sur l'Oric, elles reviennent à la boucle du jeu. Mort + bouton : niveau relancé ; fin de partie : niveau 1.
+SORTIES = {"RESTART": 0, "START": 3, "GOATTRACT": 3, "YouLose": 3, "YouWin": 3}
+# commutateurs de l'Apple II écrits par le code d'origine : en $C0xx se trouvent ici les bibliothèques de l'Oric
+COMMUTATEURS = r"(?:ALTZPon|ALTZPoff|RAMWRTaux|RAMWRTmain|RAMRDaux|RAMRDmain|ADSTOREon|ADSTOREoff|\$c0[0-9a-f]{2})"
+
+
+def sans_commutateurs(texte):
+    """Les écritures dans les commutateurs deviennent trois nop : même taille, drapeaux intacts (les lectures sont sans effet)."""
+    return re.sub(rf"(?mi)^(\w*)[ \t]+sta {COMMUTATEURS}(?=\s|$)", r"\1 nop\n nop\n nop", texte)
+
+
 def reecrire(texte, nom):
     """Texte du module réadressé."""
     adr = carte()
@@ -125,9 +138,19 @@ def reecrire(texte, nom):
     # elles ne s'exécutent jamais, on les remplace par nop pour que l'assemblage NMOS passe
     texte = re.sub(r"(?m)^ (tsb|trb) \$c036\b", " nop", texte, flags=re.I)
     texte = re.sub(r"(?m)^ phy\s*$", " nop", texte)
+    texte = sans_commutateurs(texte)
     for ancien, nouveau in VIRTUELS.items():
         texte = re.sub(rf"(?m)^(\s*\.virtual) {re.escape(ancien)}\s*$", rf"\1 ${nouveau:04x}", texte)
     return texte
+
+
+def detourner(octets, sym):
+    """TOPCTRL assemblé, avec un saut vers le bloc NIVEAU en tête de chaque routine de SORTIES (taille inchangée)."""
+    octets = bytearray(octets)
+    for nom, entree in SORTIES.items():
+        o = sym[nom] - MODULES["TOPCTRL"][1]
+        octets[o:o + 3] = bytes([0x4C, *(NIVEAU + ENTREES_NIVEAU + entree).to_bytes(2, "little")])
+    return bytes(octets)
 
 
 def stubs(son=False):
@@ -167,7 +190,10 @@ def construire(modules=None):
                            capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(f"{nom} : {r.stderr[:2000]}")
-        resultat[nom] = (MODULES[nom][1], (SORTIE / f"{nom}.bin").read_bytes(), symboles(SORTIE / f"{nom}.sym"))
+        sym, binaire = symboles(SORTIE / f"{nom}.sym"), SORTIE / f"{nom}.bin"
+        if nom == "TOPCTRL":
+            binaire.write_bytes(detourner(binaire.read_bytes(), sym))
+        resultat[nom] = (MODULES[nom][1], binaire.read_bytes(), sym)
     return resultat
 
 

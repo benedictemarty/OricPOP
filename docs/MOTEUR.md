@@ -461,3 +461,17 @@ Le fond du décor de la princesse (`pacProom`) n'est pas dans le dépôt d'origi
 - `src/fin.s` (en `$0600`, 100 octets) : met le mode hires, puis recopie les rectangles de `$2000` vers l'écran avec une attente après chacun, et s'arrête sur le dernier.
 - `src/boot.s` assemblé avec `-DFIN=1` lit `POP/FIN.BIN` : mêmes enregistrements que `BOOT.BIN` (zéros, programme, table, écran de fond), lancement en `$0600`.
 - Limites : le déplacement horizontal `chx` de la séquence n'est pas rejoué (images centrées) ; pas de musique ; le jeu ne lance pas encore la fin tout seul après le niveau 14 (il faudrait charger `FIN.TAP` depuis la clé).
+
+### E13-1 : mort du prince et autres sorties d'origine (US-008)
+
+Après la mort, `ctrlplayer` d'origine attend le bouton puis saute à `RESTART`. Sur l'Oric, cette routine écrivait dans les commutateurs de l'Apple II
+(`$C008`, `$C009`, `$C010`), c'est-à-dire dans la table de sauts des bibliothèques (`$C000`), puis entrait dans la `MainLoop` de l'Apple au lieu d'`oric_frame`.
+
+- `tools/relocate_oric.py` (`detourner`, `SORTIES`) place un saut en tête de cinq routines de TOPCTRL. `RESTART` va à `rn_relance` : niveau relu sur la clé, puis
+  début de niveau. `START`, `GOATTRACT`, `YouLose` et `YouWin` vont à `rn_partie` : même chose, au niveau 1. Les entrées sont fixes (`NIVEAU` + 9 et + 12, table en tête de `son.s`).
+- `rn_relance` revient au harnais par `HARNAIS` (`$0200`), qui commence par `jmp redebut` ; la pile y est remise à zéro.
+- `sans_commutateurs` remplace toutes les écritures en `$C0xx` du code d'origine par trois `nop` (même taille, drapeaux intacts). Les lectures restent : elles sont sans effet.
+- L'assemblage échoue maintenant (`.cerror`) si les bibliothèques, le bloc `NIVEAU` ou le harnais débordent.
+- `make boot` met les 14 niveaux sur la clé (avant : le niveau de départ seulement, donc rien pour les niveaux suivants).
+- Limites : pas de message « Press button to continue » ; la victoire et le temps écoulé reviennent au niveau 1 sans scène ; la force revient à 3 points.
+- Tests : `test_mort_puis_bouton_relance_le_niveau`, `test_fin_de_partie_revient_au_niveau_1`, `test_aucune_ecriture_dans_les_commutateurs_de_l_apple`.

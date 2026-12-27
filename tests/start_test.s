@@ -29,6 +29,7 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "../src/frame.s"
+        .cerror * > PREV_BASE, "bibliothèques trop longues : elles recouvrent la liste mid précédente"
         * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
         .include "../src/son.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
@@ -53,7 +54,19 @@ rn_ok:  sta lv_niv
         lda #1
         sta lv_neuf
         rts
+; Sorties du code d'origine : fin de partie (niveau 1), mort (niveau en cours : NextLevel = level) et niveau suivant.
+; Le niveau est relu sur la clé (l'état des herses, gardes et potions a changé), puis le début de niveau remet la pile à zéro.
+rn_partie:
+        lda #1
+        sta POP_NextLevel
+rn_relance:
+        jsr rn_niveau
+        jmp HARNAIS                ; jmp redebut
+        .else
+rn_partie:                         ; essais sans boucle de jeu : arrêt sur place
+rn_relance: jmp rn_relance
         .endif
+        .cerror * > $F068, "bloc NIVEAU trop long : il recouvre AUTO"
         .else
         .if DRAW
         .include "libs.inc"         ; adresses des bibliothèques, relevées à l'assemblage de la partie 1
@@ -66,6 +79,9 @@ zero    .macro
         .endm
 
         * = HARNAIS
+        .if RUN
+        jmp redebut                ; entrée fixe pour rn_relance (assemblé avec les bibliothèques)
+        .endif
 debut:  sei
         cld
         .if RUN
@@ -174,8 +190,7 @@ rn_jeu: jsr oric_frame              ; jeu : image après image, sans fin, 12 ima
         lda POP_NextLevel          ; le prince est sorti du niveau ? (MainLoop d'origine : NextLevel != level)
         cmp POP_level
         beq rn_jeu
-        jsr rn_niveau
-        jmp redebut
+        jmp rn_relance
         .endif
         .if FRAMES
         .if PACE
@@ -202,6 +217,9 @@ of_sans:
         .endif
 fin:    jmp fin
 nframes: .byte 0
+        .if DRAW
+        .cerror * > ADR_NIV, "harnais trop long : il recouvre lv_niv"
+        .endif
         .if FRAMES
 redo_salle: jsr POP_PrepCut        ; le prince change de salle : cutscrn -> VisScrn, voisines (GETSCRNS)
 redo:   jsr oric_redessin

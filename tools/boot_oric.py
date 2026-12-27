@@ -67,7 +67,8 @@ def fabriquer(niveau=1, salle=0):
         if s[0] != "zero":
             assert not (s[0] < 0x0400 and s[0] + len(s[1]) > 0x0300), f"segment {s[0]:04X} sur les registres"
             assert s[0] + len(s[1]) <= 0xFFF0, f"segment {s[0]:04X} trop long"
-    cle = ts.cle_salles(niveau, range(1, 25))      # la clé de test : POP/NNSS.BIN, images des personnages
+    for n in range(1, 15):      # toute la partie : niveaux suivants, et retour au niveau 1 en fin de partie
+        cle = ts.cle_salles(n, range(1, 25))       # la clé de test : POP/NNSS.BIN, images des personnages
     (cle / "POP").mkdir(parents=True, exist_ok=True)
     (cle / "POP/BOOT.BIN").write_bytes(enregistrements(segments, lab["debut"]))
     SORTIE.mkdir(parents=True, exist_ok=True)

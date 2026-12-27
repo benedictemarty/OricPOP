@@ -61,7 +61,7 @@ class Emu:
         self.p.wait(timeout=10)
 
 
-NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_decor", "nom_salle", "charger", "L_PTR", "rn_niveau", "tb_bg", "tb_gs")
+NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_decor", "nom_salle", "charger", "L_PTR", "rn_niveau", "rn_relance", "tb_bg", "tb_gs")
 
 
 def assembler_en_deux(src, defs, include, dessin):

@@ -423,6 +423,108 @@ def test_changement_de_niveau_charge_le_niveau_suivant(modules):
         e.p.terminate()
 
 
+def _jeu_jusqu_a(e, adresse, delai=20):
+    """Le jeu tourne jusqu'à l'adresse (point d'arrêt retiré ensuite) ; échoue si elle n'est pas atteinte."""
+    import threading
+    ident = re.search(r"id=(\d+)", e.cmd(f"break {adresse:X}")).group(1)
+    garde = threading.Timer(delai, e.p.kill)      # l'attente est bloquante : l'émulateur est tué si rien n'arrive
+    garde.start()
+    try:
+        e.cmd("continue")
+        e.attendre("EVT stopped")
+    finally:
+        garde.cancel()
+    e.cmd(f"unbreak {ident}")
+
+
+def _lancer_avec_etiquettes(niveau):
+    import run_oric
+    labs, ancien = {}, ph.assembler
+
+    def capture(src, defs=(), include=None):
+        b, lab = ancien(src, defs, include)
+        labs.update(lab)
+        return b, lab
+    ph.assembler = capture
+    try:
+        e = run_oric.lancer(niveau, fenetre=False, suivants=())
+    finally:
+        ph.assembler = ancien
+    e.p.stdin.write("pause\n")
+    e.p.stdin.flush()
+    e.attendre("EVT stopped")
+    return e, labs
+
+
+def test_mort_puis_bouton_relance_le_niveau(modules):
+    """Niveau 2 : le prince perd ses points de vie (ChgKidStr = -3, compté par `chgmeters` d'origine) et meurt par le code d'origine ;
+    ESPACE au clavier relance le niveau (RESTART) : niveau relu sur la clé, prince vivant à sa salle de départ, boucle de l'Oric
+    en marche, et la table de sauts de $C000 (là où l'Apple II a ses commutateurs) intacte."""
+    data = room.Data()
+    s = lambda n: symbole(modules, n)     # noqa: E731
+    brut = (popdata.LEVELS_DIR / "LEVEL2").read_bytes()
+    e, labs = _lancer_avec_etiquettes(2)
+    try:
+        _jeu_jusqu_a(e, labs["oric_frame"])
+        table = lire(e, 0xC000, 24)
+        assert table[::3] == bytes([0x4C]) * 8
+        _jeu_jusqu_a(e, s("chgmeters"))
+        e.cmd(f"write {s('ChgKidStr'):X} FD")
+        for _ in range(80):
+            _jeu_jusqu_a(e, labs["oric_frame"])
+            if lire(e, s("KidLife"), 1)[0] == 4:        # mort, et l'attente d'origine (deadenough) est finie
+                break
+        else:
+            raise AssertionError("le prince ne meurt pas")
+        assert lire(e, s("KidStrength"), 1)[0] == 0
+        e.cmd(f"write {ro.DONNEES['blueprnt']:X} EE")   # niveau abîmé : il doit être relu
+        e.cmd("keys a a")                               # ESPACE entre deux touches sans effet (une espace seule est refusée)
+        _jeu_jusqu_a(e, labs["rn_relance"])
+        for _ in range(5):
+            _jeu_jusqu_a(e, labs["oric_frame"])
+        assert lire(e, 0xC000, 24) == table
+        assert lire(e, s("level"), 1)[0] == 2 and lire(e, s("KidLife"), 1)[0] == 0xFF
+        assert lire(e, s("KidStrength"), 1)[0] == 3
+        assert lire(e, s("VisScrn"), 1)[0] == brut[2048 + 64]
+        assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
+        fichier = io.fichier_salle(2, brut[2048 + 64], data)
+        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier
+    finally:
+        e.p.terminate()
+
+
+@pytest.mark.parametrize("sortie", ["YouWin", "YouLose", "GOATTRACT", "START"])
+def test_fin_de_partie_revient_au_niveau_1(modules, sortie):
+    """Les autres sorties d'origine (victoire au niveau 14, temps écoulé, démonstration) reviennent au niveau 1 au lieu de la boucle Apple."""
+    cle_salles(1, range(1, 25))
+    e, labs = _lancer_avec_etiquettes(2)
+    try:
+        _jeu_jusqu_a(e, labs["oric_frame"])
+        table = lire(e, 0xC000, 24)
+        e.cmd(f"set PC {symbole(modules, sortie):X}")
+        for _ in range(3):
+            _jeu_jusqu_a(e, labs["oric_frame"])
+        assert lire(e, symbole(modules, "level"), 1)[0] == 1
+        assert lire(e, 0xC000, 24) == table
+    finally:
+        e.p.terminate()
+
+
+def test_aucune_ecriture_dans_les_commutateurs_de_l_apple(modules):
+    """En $C0xx, l'Apple II a ses commutateurs et l'Oric ses bibliothèques : le code d'origine réadressé n'y écrit plus."""
+    motif = re.compile(r"\t(?:st[axy]|inc|dec|asl|lsr|rol|ror)\s+\$c0[0-9a-f]{2}\b")       # colonne « instruction assemblée » du listing
+
+    def ecritures(dossier, nom):
+        return [l for l in (dossier / f"{nom}.lst").read_text(encoding="utf-8").splitlines() if motif.search(l)]
+    assert ecritures(POP_NEO / "build/asm", "TOPCTRL"), "contrôle : le motif doit voir les écritures du code non corrigé"
+    for nom in modules:
+        assert not ecritures(ro.SORTIE, nom), nom
+    octets = modules["TOPCTRL"][1]
+    for nom, entree in ro.SORTIES.items():
+        o = modules["TOPCTRL"][2][nom] - modules["TOPCTRL"][0]
+        assert octets[o:o + 3] == bytes([0x4C, *(ro.NIVEAU + ro.ENTREES_NIVEAU + entree).to_bytes(2, "little")]), nom
+
+
 def test_prince_qui_tombe_au_bord_gauche_sans_trace(modules):
     """Niveau 5, salle 9 : le prince tombe contre le bord gauche (X = 255, c'est-à-dire -1 : seule sa seconde colonne est à l'écran) ;
     le rectangle sauvegardé doit tenir compte du bord gauche négatif."""
