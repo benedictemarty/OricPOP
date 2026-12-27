@@ -26,6 +26,26 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "frame.s"
+; Victoire (YouWin) : l'épilogue est un autre programme. Le jeu a recouvert le chargeur de POP.TAP : il en relit une copie, le fichier
+; POP/9900.BIN (src/boot.s avec FIN=1), qui lit POP/FINI.BIN et le lance.
+rn_fin:
+        .if RUN
+        jsr snd_coupe
+        lda #99
+        ldx #0
+        jsr nom_salle              ; A = 99, X = 0 : "1:/POP/9900.BIN"
+        lda #>X_TMP
+        jsr x_sur
+        lda #<CHARGEUR
+        sta L_PTR
+        lda #>CHARGEUR
+        sta L_PTR+1
+        jsr x_ram
+        jmp CHARGEUR + 3           ; `relire`
+CHARGEUR = $0500
+        .else
+        jmp rn_fin
+        .endif
 fin_bibliotheques:
         .cerror * > IMG_BUF, "bibliothèques trop longues : elles recouvrent le tampon d'image"
         * = NIVEAU                   ; sons, message, changement de niveau

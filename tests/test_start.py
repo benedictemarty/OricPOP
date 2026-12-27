@@ -441,9 +441,9 @@ def test_fichier_illisible_message_puis_reprise(modules, cas):
         e.p.terminate()
 
 
-@pytest.mark.parametrize("sortie", ["YouWin", "YouLose", "GOATTRACT", "START"])
+@pytest.mark.parametrize("sortie", ["YouLose", "GOATTRACT", "START"])
 def test_fin_de_partie_revient_au_niveau_1(modules, sortie):
-    """Les autres sorties d'origine (victoire au niveau 14, temps écoulé, démonstration) reviennent au niveau 1 au lieu de la boucle Apple."""
+    """Les autres sorties d'origine (temps écoulé, démonstration) reviennent au niveau 1 au lieu de la boucle Apple."""
     cle_salles(1, range(1, 25))
     e, labs = _lancer_avec_etiquettes(2)
     try:

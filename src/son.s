@@ -13,6 +13,7 @@ snd_entrees:
         jmp snd_play               ; PLAYBACK  (octet 6)
         jmp rn_relance             ; RESTART d'origine (octet 9) : mort + bouton, niveau relancé (tools/relocate_oric.py, SORTIES)
         jmp rn_partie              ; fin de partie (octet 12) : nouvelle partie au niveau 1
+        jmp rn_fin                 ; victoire (octet 15) : épilogue
 
 snd_zero:
         lda #0

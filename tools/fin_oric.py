@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E12 : programme de fin indépendant (FIN.TAP + POP/FIN.BIN). Fond de nuit (étoiles, lune, corniche, mot FIN) ; l'étreinte de la
+"""E12, E15-5 : programme de fin (POP/FINI.BIN), lancé par le jeu à la victoire (POP/9900.BIN : le chargeur) ou seul (FIN.TAP). Fond de nuit (étoiles, lune, corniche, mot FIN) ; l'étreinte de la
 princesse (séquence Pembrace d'origine, images 46 à 58 de IMG.CHTAB6.B, réduites au seuil) est jouée dessus.
 Les images sont composées ici (OU sur le fond) : le programme src/fin.s ne fait que recopier des rectangles à l'écran.
 Usage : python3 tools/fin_oric.py [--lancer]"""
@@ -7,18 +7,21 @@ import argparse
 import random
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import images_oric as io  # noqa: E402
-import boot_oric as bo  # noqa: E402
+import phosphoric as ph  # noqa: E402
+import titre_oric as to  # noqa: E402
 from popdata import imgtab  # noqa: E402
 
 L, H = 240, 200
 SOL = 168                       # ligne de la corniche : les pieds du personnage y reposent
 COL = 20                        # colonne (octet) du centre des images
 IMAGES = range(46, 59)          # Pembrace : frames 21 à 33 de la table 2 (embrace-2 à embrace-14)
+INVITE, L_INVITE = "ESPACE : RETOUR AU TITRE", 186      # texte affiché après la dernière image, et sa première ligne
 TEMPO = 40                      # ~0,05 s par unité de TEMPO / 40
 POLICE = {"F": ("11111", "10000", "11110", "10000", "10000", "10000", "10000"),
           "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
@@ -71,6 +74,13 @@ def poser(px, img):
     return x0, y0, w, h
 
 
+def invite():
+    """Octets de l'invite : 10 lignes (une vide au-dessus et au-dessous des 8 de la police de la ROM), un espace de chaque côté."""
+    t, police = f" {INVITE} ", to.police()
+    vide = bytes([0x40]) * len(t)
+    return vide + bytes(0x40 | police[(ord(c) - 32) * 8 + j] for j in range(8) for c in t) + vide
+
+
 def construire():
     """Rend (écran initial 8000 octets, table d'images, écran final attendu 8000 octets)."""
     base = fond()
@@ -90,23 +100,43 @@ def construire():
             ecran[j][zx * 6:(zx + zw) * 6] = cur[j][zx * 6:(zx + zw) * 6]
         precedent = (x, y, w, h)
         n += 1
+    texte = invite()
+    larg = len(texte) // 10
+    x = COL - larg // 2
+    table += (0xA000 + L_INVITE * 40 + x).to_bytes(2, "little") + bytes((larg, 10)) + texte + bytes((1,))
+    for j in range(10):
+        for c in range(larg):
+            for p in range(6):
+                ecran[L_INVITE + j][(x + c) * 6 + p] = texte[j * larg + c] >> (5 - p) & 1
+    n += 1
     return octets(base, 0, 0, 40, H), bytes((n,)) + bytes(table), octets(ecran, 0, 0, 40, H)
 
 
-def fabriquer():
-    """Écrit build/boot/FIN.TAP et POP/FIN.BIN dans la clé de test ; rend (tap, clé, écran final attendu)."""
+def fichiers(cle):
+    """Écrit POP/9900.BIN (le chargeur, sans sa partie en $0600) et POP/FINI.BIN ; rend (chargeur entier, écran final attendu)."""
+    import boot_oric as bo
     initial, table, final = construire()
-    bo.SORTIE.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["64tass", "-q", "--nostart", "-o", str(bo.SORTIE / "fin.bin"), str(RACINE / "src/fin.s")], check=True)
-    code = (bo.SORTIE / "fin.bin").read_bytes()
-    assert 0x0600 + len(code) < 0x2000 and 0x2000 + len(table) < 0x9FFF
-    cle = bo.co.cle_personnages()
+    binaire, lab = ph.assembler(RACINE / "src/boot.s", ["FIN=1"])
+    chargeur = Path(binaire).read_bytes()
+    d = Path(tempfile.mkdtemp(prefix="fin-"))
+    (d / "fini.inc").write_text(f"B_NOM = {lab['nom']}\nB_RELIRE = {lab['relire']}\n")
+    code = Path(ph.assembler(RACINE / "src/fin.s", [], include=d)[0]).read_bytes()
+    assert 0x0600 + len(code) <= 0x2000 and 0x2000 + len(table) < 0x9FFF and lab["relire"] == 0x0503
     (cle / "POP").mkdir(parents=True, exist_ok=True)
-    (cle / "POP/FIN.BIN").write_bytes(bo.enregistrements([("zero", 0x0400, 0x0100), (0x0600, code), (0x2000, table), (0xA000, initial)], 0x0600))
-    chargeur = bo.SORTIE / "bootfin.bin"
-    subprocess.run(["64tass", "-q", "--nostart", "-DFIN=1", "-o", str(chargeur), str(RACINE / "src/boot.s")], check=True)
-    tap = bo.SORTIE / "FIN.TAP"
-    subprocess.run([bo.BIN2TAP, str(chargeur), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "FIN"],
+    bo.co.ecrire(cle / "POP/9900.BIN", chargeur[:0x100])
+    bo.co.ecrire(cle / "POP/FINI.BIN", bo.enregistrements([("zero", 0x0400, 0x0100), (0x0600, code), (0x2000, table), (0xA000, initial)], 0x0600))
+    return chargeur, final
+
+
+def fabriquer():
+    """Écrit build/boot/FIN.TAP et les fichiers de l'épilogue sur la clé de test ; rend (tap, clé, écran final attendu)."""
+    import boot_oric as bo
+    cle = bo.co.cle_personnages()
+    chargeur, final = fichiers(cle)
+    bo.SORTIE.mkdir(parents=True, exist_ok=True)
+    binaire, tap = bo.SORTIE / "bootfin.bin", bo.SORTIE / "FIN.TAP"
+    binaire.write_bytes(chargeur)
+    subprocess.run([bo.BIN2TAP, str(binaire), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "FIN"],
                    check=True, stdout=subprocess.DEVNULL)
     return tap, cle, final
 
@@ -118,6 +148,7 @@ if __name__ == "__main__":
     tap, cle, _ = fabriquer()
     print(tap, tap.stat().st_size, "octets")
     if a.lancer:
+        import boot_oric as bo
         p = bo.lancer(tap, cle)
         try:
             p.wait()

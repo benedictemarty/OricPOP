@@ -14,6 +14,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import construire as co  # noqa: E402
+import fin_oric as fo  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 import titre_oric as to  # noqa: E402
@@ -56,6 +57,7 @@ def fabriquer(niveau=1, salle=0):
     chargeur, lab_c = ph.assembler(RACINE / "src/boot.s", ["FIN=0"])
     titre, _ = to.segments(niveau, lab_c)
     (cle / "POP/MENU.BIN").write_bytes(enregistrements([("zero", 0x0400, 0x0100), *titre], 0x0600))
+    fo.fichiers(cle)                               # épilogue, lancé par la victoire
     tap = SORTIE / "POP.TAP"
     subprocess.run([BIN2TAP, str(chargeur), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "POP"],
                    check=True, stdout=subprocess.DEVNULL)

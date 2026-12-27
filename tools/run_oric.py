@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import construire as co  # noqa: E402
+import fin_oric as fo  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 
@@ -25,6 +26,7 @@ def lancer(niveau, capture=None, salle=0, fenetre=None, suivants=(1,)):
         if 1 <= niveau + n <= 14:
             co.cle_salles(niveau + n, range(1, 25))
     cle = co.cle_salles(niveau, range(1, 25))       # toutes les salles du niveau (changements de salle)
+    fo.fichiers(cle)                                # épilogue, lancé par la victoire
     e = ph.Emu(cle, fenetre=(not capture) if fenetre is None else fenetre, extra=extra)
     co.charger(e, d, co.segments(modules, niveau, brut, libs, programme), lab["debut"])
     e.p.stdin.write("continue\n")

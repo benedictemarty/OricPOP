@@ -128,7 +128,7 @@ op:     sta MIA_OP
         jmp MIA_SPIN            ; retour : A, X
 fd:     .byte 0
 nom:    .if FIN
-        .text "1:/POP/FIN.BIN"
+        .text "1:/POP/FINI.BIN" ; épilogue (src/fin.s) : ce chargeur est aussi le fichier POP/9900.BIN, que le jeu lit en $0500 à la victoire (main.s)
         .else
         .text "1:/POP/MENU.BIN"  ; écran titre ; il fait ensuite lire BOOT.BIN (le jeu) par ce même chargeur (src/titre.s)
         .endif

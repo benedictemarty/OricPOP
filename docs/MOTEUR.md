@@ -627,3 +627,14 @@ garde 10,3 -> 10,9, combat 9,6 -> 10,2, départ du niveau 1 10,4 -> 10,8. La cib
 **Traînée des planches**, introduite par E15-2 : une planche en chute laissait sa trace à l'écran. `DrawFF` pose quatre images, dont une de type 1 (`lay` sans sauvegarde) que l'Oric croyait définitive.
 Elle est provisoire si l'image d'avant, de type 2, est au même endroit ; les bulles des fioles, de type 1 aussi, restent dans le décor. `ME` passe de 6 à 8 (garde, épées et planche ensemble).
 `tests/test_chute.py` compare la planche au calcul en Python. La scène (3, 2) du balayage différait pour cette raison, et (13, 1) en partie : la liste de E15-3 l'avait omise. Restent 3 scènes sur 84.
+
+### E15-5 : de la victoire à l'épilogue (US-017)
+
+L'original déclare la victoire dans `PrepCut` : niveau 14, entrée dans la salle 5 (`YouWin`). Le jeu revenait alors au niveau 1. Maintenant :
+
+- `YouWin` mène à `rn_fin` (`main.s`), par l'entrée +15 du bloc NIVEAU. Le jeu a recouvert le chargeur de `POP.TAP` : il en relit une copie en `$0500`, le fichier `POP/9900.BIN`
+  (`src/boot.s` avec `FIN=1`), et y saute. Clé absente à ce moment : message « CLE USB? » et nouvel essai, comme pour une salle.
+- Ce chargeur lit `POP/FINI.BIN` (`src/fin.s`, ancien `FIN.BIN`). Après l'étreinte, une invite s'affiche ; ESPACE ou RETURN fait relire `POP/MENU.BIN`, donc l'écran titre.
+- `make boot` et `make run_oric` mettent ces fichiers sur la clé ; `make run_fin` joue toujours l'épilogue seul.
+- La scène de la chambre et le texte d'épilogue de l'original ne sont pas repris ; l'épilogue n'a pas de musique.
+- `tests/test_fin.py` joue toute la chaîne ; l'entrée dans la salle 5 y est forcée en mémoire, le niveau 14 n'est pas parcouru.

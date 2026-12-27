@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.4.0` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise).
+Version : `0.4.1` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, épilogue).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
@@ -20,7 +20,7 @@ Version : `0.4.0` (écran titre et menu, puis le jeu : déplacements, salles, co
 | Écran titre, menu (niveau, musique, commandes) et musique du titre | fait |
 | Points de vie, messages, limite de 60 minutes, sorties de tous les niveaux | fait |
 | Musiques du jeu, scènes de la princesse | à faire |
-| Passage de la victoire (niveau 14) au programme de fin | à faire : la victoire ramène au niveau 1 |
+| Victoire (niveau 14) : épilogue, puis retour à l'écran titre | fait |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
 
 Aucune partie n'a été jouée du début à la fin : les essais automatiques couvrent des situations choisies. Le détail est dans `docs/agile/BACKLOG.md`.
@@ -39,7 +39,7 @@ Aucune partie n'a été jouée du début à la fin : les essais automatiques cou
 | `make run_boot` | fabrique `POP.TAP` et la clé, puis ouvre Phosphoric : écran titre, menu, puis le jeu |
 | `make boot LEVEL=4 ROOM=3` | fabrique seulement, avec un autre départ (niveau, salle) |
 | `make run_oric LEVEL=4` | charge le jeu directement en mémoire, sans passer par la cassette |
-| `make run_fin` | le programme de fin (`FIN.TAP`) : ciel de nuit, le prince et la princesse s'étreignent |
+| `make run_fin` | l'épilogue seul (`FIN.TAP`) : ciel de nuit, le prince et la princesse s'étreignent |
 | `make carte` | réécrit la carte mémoire `docs/CARTE.md` |
 | `make test` | tous les essais |
 
