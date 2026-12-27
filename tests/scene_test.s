@@ -26,10 +26,7 @@ debut:  sei
         sta D_LST
         lda #>d_liste
         sta D_LST+1
-        lda #<d_images
-        sta D_IMG
-        lda #>d_images
-        sta D_IMG+1
+        jsr im_xram                 ; images de la salle, copiées dans la XRAM
         jsr salle
         lda PARAMS
         sta D_N
@@ -58,5 +55,8 @@ fin:    jmp fin
         .include "../src/dessin.s"
         .include "../src/decor.s"
         .include "../src/lay.s"
+        .include "../src/loci.s"
+        .include "images_xram.s"
 d_liste:  .binary LISTE
 d_images: .binary IMAGES
+d_fin:

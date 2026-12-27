@@ -6,6 +6,7 @@
 ; Perd tout.
 
 oric_frame:
+        jsr x_intact                  ; images toujours dans la XRAM de la LOCI ?
         jsr POP_playback              ; sons demandés à l'image précédente (SOUND d'origine : PLAYBACK puis ZEROSOUND)
         jsr POP_zerosound
         jsr LIRE_TOUCHES              ; touches : POP_kbdX, POP_kbdY, POP_BTN0 (défini par l'inclusion : oric_input ou oric_input_map)
@@ -73,8 +74,7 @@ of_bg:  lda POP_VisScrn
         beq of_ok
         sta oric_salle
         tax
-        lda POP_level
-        jsr charger_decor
+        jsr charger_visible
 of_ok:  lda POP_VisScrn
         sta POP_SCRNUM
         jsr POP_ZEROLSTS
@@ -115,4 +115,4 @@ of_sk2: lda #1                      ; dessin sauté : la logique tient la cadenc
 of_dr:  lda #0
         sta cad_sk
         jmp oric_drawall            ; liste mid seule : le décor reste à l'écran
-oric_salle: .byte 0                 ; salle dont les images sont en ROOM_IMG
+oric_salle: .byte 0                 ; salle dont les images sont en XRAM

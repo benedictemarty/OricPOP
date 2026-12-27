@@ -30,23 +30,18 @@ zrest   .macro
 
 ; Paramètres (octets absolus, à remplir avant l'appel)
 P_LST   .word 0             ; liste de dessin de la salle
-P_IMG   .word 0             ; fichier d'images de la salle
 P_LAY   .fill 12            ; LY_IMG, LY_LARG, LY_HAUT, LY_X, LY_Y, LY_SH, LY_OP, LY_CL, LY_CR, LY_CU, LY_CD
 P_NIV   .byte 0             ; chargement : niveau (1 à 14)
 P_SAL   .byte 0             ;               salle (1 à 24)
 P_ERR   .byte 0             ; sortie du chargement : 0 si tout va bien, sinon l'errno de la LOCI
 
-; Dessine la salle décrite par P_LST et P_IMG.
+; Dessine la salle décrite par P_LST, avec les images de la XRAM.
 hal_salle:
         #zsave ZBAS_LO, ZBAS_N, zb_bas
         lda P_LST
         sta D_LST
         lda P_LST+1
         sta D_LST+1
-        lda P_IMG
-        sta D_IMG
-        lda P_IMG+1
-        sta D_IMG+1
         jsr salle
         #zrest ZBAS_LO, ZBAS_N, zb_bas
         rts
@@ -64,7 +59,7 @@ hal_lay:
         rts
 
 ; Charge les fichiers de la salle P_NIV / P_SAL. P_ERR = 0 si tout va bien. Après un chargement réussi,
-; P_LST et P_IMG désignent les tampons.
+; P_LST désigne le tampon de la liste.
 hal_charger:
         #zsave ZBAS_LO, ZBAS_N, zb_bas
         lda P_NIV
@@ -77,10 +72,6 @@ hal_charger:
         sta P_LST
         lda D_LST+1
         sta P_LST+1
-        lda D_IMG
-        sta P_IMG
-        lda D_IMG+1
-        sta P_IMG+1
         jmp hc_fin
 hc_err: sta P_ERR
 hc_fin: #zrest ZBAS_LO, ZBAS_N, zb_bas

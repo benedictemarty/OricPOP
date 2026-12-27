@@ -79,13 +79,14 @@ def test_fichier_couvre_toutes_les_entrees_de_sure(data):
             assert (e.image >> 7, e.image & 0x7F) in lu
 
 
-def test_toutes_les_salles_tiennent_en_memoire(data):
-    """Les 336 salles : fichier d'au plus 6 Ko (RAM libre de l'Oric : 5 à 6 Ko avec tout le code en RAM)."""
+def test_les_salles_tiennent_dans_leur_zone_de_xram(data):
+    """Fichier d'au plus 6 Ko (X_SALLE à X_GARDE) ; toutes les images de la salle y sont, même au niveau 9 salle 5, la plus grosse."""
     pires = 0
     for niveau in range(1, 15):
-        for salle in (1, 6, 12, 18, 24):                 # échantillon (la génération complète est dans main())
+        for salle in (1, 5, 12, 18, 24):                 # échantillon (la génération complète est dans main())
             pires = max(pires, len(io.fichier_salle(niveau, salle, data)))
-    assert 0 < pires <= 6144, pires
+    assert 0 < pires <= io.X_GARDE - io.X_SALLE, pires
+    assert set(io.lire_fichier(io.fichier_salle(9, 5, data))) == set(io.images_de_salle(9, 5, data))
 
 
 @pytest.mark.parametrize("nom", ["IMG.CHTAB1", "IMG.CHTAB2", "IMG.CHTAB3", "IMG.CHTAB5"])

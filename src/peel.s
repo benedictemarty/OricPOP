@@ -12,7 +12,7 @@
 PEEL_MAX = 6
 
 peel_n:    .byte 0
-peel_base: .word 0              ; début du tampon (règle : ROOM_IMG + taille du fichier de la salle)
+peel_base: .word 0              ; début du tampon
 peel_free: .word 0              ; prochain octet libre
 peel_tab:  .fill 4 * PEEL_MAX
 pl_xl:     .byte 0

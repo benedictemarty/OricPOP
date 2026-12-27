@@ -7,8 +7,8 @@ de leur époque.
 | Adresses | Octets | Contenu | Libres ensuite |
 |---|---|---|---|
 | `$0000-$00FF` | 256 | page zéro d'origine ; `$C0-$FF` partagés avec les bibliothèques (`src/zp.s`) | |
-| `$0200-$02ED` | 238 | programme principal (`src/main.s`) | 10 |
-| `$02F8-$02F9` | 2 | niveau en cours, drapeau de changement | 6 |
+| `$0200-$02DD` | 222 | programme principal (`src/main.s`) | 26 |
+| `$02F8-$02F8` | 1 | niveau en cours | 7 |
 | `$0300-$03FF` | 256 | registres : VIA, LOCI (`$03A4-$03B7`), overlay (`$0314`) | |
 | `$0400-$05FF` | 512 | variables d'origine de `$200-$3FF` |  |
 | `$0600-$0FCE` | 2511 | GRAFIX (code d'origine) | 17 |
@@ -29,17 +29,15 @@ de leur époque.
 | `$8A00-$8B35` | 310 | `redbufs` | 202 |
 | `$8C00-$8CF5` | 246 | `mobtables` et `savedgame` | 10 |
 | `$8D00-$8D27` | 40 | `textline` | 8 |
-| `$8D30-$8E4F` | 288 | remplacements `rts` des modules non portés |  |
-| `$8E50-$9FFF` | 4528 | images de la salle |  |
+| `$8D30-$8E4F` | 288 | remplacements `rts` des modules non portés | 4528 |
 | `$A000-$BFFF` | 8192 | écran hires, lignes de texte du bas | |
-| `$C000-$E6B6` | 9911 | bibliothèques de l'Oric | 37 |
+| `$C000-$E669` | 9834 | bibliothèques de l'Oric | 114 |
 | `$E6DC-$E713` | 56 | liste mid précédente |  |
 | `$E714-$E887` | 372 | tampon d'une image de personnage |  |
 | `$E888-$EE87` | 1536 | fonds sauvegardés (peel) |  |
-| `$EE88-$F058` | 465 | sons, message, changement de niveau | 15 |
+| `$EE88-$F057` | 464 | sons, message, changement de niveau | 16 |
 | `$F068-$FA28` | 2497 | AUTO (code d'origine) | 7 |
-| `$FA30-$FFAF` | 1408 | emplacements d'images (SLOTS) |  |
-| `$FFB0-$FFEF` | 64 | antémémoire des dimensions (DIMC) |  |
+| `$FA30-$FFAF` | 1408 | emplacements d'images (SLOTS) | 64 |
 | `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |
 
-Total libre : 468 octets, en petits morceaux. La pile est en `$0100-$01FF`.
+Total libre : 5155 octets, en petits morceaux. La pile est en `$0100-$01FF`.

@@ -17,7 +17,7 @@ if not _absent:
     import salle_oric as so  # noqa: E402
 
 COLS, LIGNES = 40, 192
-BUF_IMG, BUF_LST = 0x2000, 0x3400
+BUF_LST = 0x3400
 
 
 def lire(e, adr, n):
@@ -30,7 +30,7 @@ def cycles(stop):
 
 
 def executer(niveau, salle, cle):
-    """Charge puis dessine ; rend (arrêt 'fin' ou 'erreur', écran, tampons, cycles de la lecture, errno)."""
+    """Charge puis dessine ; rend (arrêt 'fin' ou 'erreur', écran, images en XRAM, cycles de la lecture, errno)."""
     binf, lab = ph.assembler(ROOT / "tests/loci_test.s", [f"T_NIVEAU={niveau}", f"T_SALLE={salle}"])
     e = ph.Emu(cle)
     try:
@@ -47,7 +47,7 @@ def executer(niveau, salle, cle):
             c.append(cycles(stop))
         ecran = lire(e, 0xA000, LIGNES * COLS)
         errno = int(lire(e, 0x3AD, 1).hex(), 16)
-        return ("fin" if pc == lab["fin"] else "erreur"), ecran, lire(e, BUF_IMG, 0x1400), c, errno
+        return ("fin" if pc == lab["fin"] else "erreur"), ecran, e.lire_xram(so.io.X_SALLE, 0x1800), c, errno
     finally:
         e.fin()
 
@@ -64,15 +64,15 @@ def test_salle_chargee_par_la_loci_puis_dessinee(cle, niveau, salle):
     etat, ecran, tampon, c, _ = executer(niveau, salle, cle)
     assert etat == "fin"
     lst, img = so.liste(niveau, salle)
-    assert tampon[:len(img)] == img                       # le fichier est arrivé intact en RAM
+    assert tampon[:len(img)] == img                       # le fichier est arrivé intact en XRAM
     assert ecran == so.reference(niveau, salle)           # et le rendu est celui de la référence
 
 
 def test_cout_du_chargement(cle):
     _, _, _, c, _ = executer(1, 1, cle)
     lecture = c[1] - c[0]                                 # entre apres_efface et apres_chargement
-    # modèle instantané de Phosphoric : seule la copie XRAM -> RAM (environ 16 cycles par octet) est comptée
-    assert 20_000 < lecture < 100_000, lecture
+    # modèle instantané de Phosphoric : les images restent en XRAM, seule la liste de dessin des essais (moins de 1 Ko) est copiée
+    assert lecture < 20_000, lecture
 
 
 def test_fichier_absent_signale_une_erreur(cle):

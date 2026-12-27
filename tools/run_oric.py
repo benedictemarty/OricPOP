@@ -2,7 +2,7 @@
 """make run_oric : lance l'Oric (Phosphoric, avec fenêtre) sur le décor d'une salle dessiné par le code d'origine.
 
 Chaîne exécutée sur l'Oric émulé : niveau brut, début de niveau d'origine (SETINITIALS, STARTKID, PrepCut),
-ZEROLSTS + SURE d'origine, puis `oric_drawall`. Le prince (image lue sur la clé, `POP/Cn/NNN.IMG`) est dessiné, immobile.
+ZEROLSTS + SURE d'origine, puis `oric_drawall`. Les images sont lues sur la clé (`POP/`) dans la XRAM de la LOCI.
 Usage : python3 tools/run_oric.py [--level N] [--shot FICHIER.png]"""
 import argparse
 import sys

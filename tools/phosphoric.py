@@ -53,6 +53,23 @@ class Emu:
     def cycles(self):
         return int(re.search(r"cycles=(\d+)", self.cmd("regs")).group(1))
 
+    def lire_xram(self, adresse, n):
+        """N octets de la XRAM de la LOCI (l'émulateur ne la montre pas : un petit programme en $9000, zone libre du jeu, la recopie en
+        $9100 page par page). Le programme en cours est abandonné : à n'utiliser qu'en fin d'essai, émulateur arrêté."""
+        with tempfile.TemporaryDirectory(prefix="xram-") as d:
+            code, sortie = Path(d) / "xram.bin", b""
+            for a in range(adresse, adresse + n, 256):
+                code.write_bytes(bytes([0x78, 0xA9, a & 255, 0x8D, 0xA6, 0x03, 0xA9, a >> 8, 0x8D, 0xA7, 0x03, 0xA9, 1, 0x8D, 0xA5, 0x03,
+                                        0xA2, 0, 0xAD, 0xA4, 0x03, 0x9D, 0x00, 0x91, 0xE8, 0xD0, 0xF7, 0x4C, 0x1B, 0x90]))
+                self.cmd(f"load-mem {code} 9000")
+                ident = re.search(r"id=(\d+)", self.cmd("break 901B")).group(1)
+                self.cmd("set PC 9000")
+                self.cmd("continue")
+                self.attendre("EVT stopped")
+                self.cmd(f"unbreak {ident}")
+                sortie += bytes.fromhex(self.cmd("read 9100 100")[3:].replace(" ", ""))
+        return sortie[:n]
+
     def fin(self):
         try:
             self.p.stdin.write("quit\n"); self.p.stdin.flush()
@@ -61,7 +78,7 @@ class Emu:
         self.p.wait(timeout=10)
 
 
-NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_decor", "nom_salle", "charger", "L_PTR", "rn_niveau", "rn_relance", "tb_bg", "tb_gs")
+NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_visible", "charger_persos", "nom_salle", "L_PTR", "rn_niveau", "rn_relance", "tb_bg", "tb_gs")
 
 
 def assembler_en_deux(src, defs, include, dessin):

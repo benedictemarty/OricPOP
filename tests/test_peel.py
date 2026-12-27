@@ -36,10 +36,8 @@ SH = [0, 1, 2, 3, 3, 4, 5]
 
 
 def cle():
-    c = ROOT / "build/oric/cle"
-    if not (c / "POP/D0/001.IMG").exists():
-        io.ecrire_personnages(c / "POP")
-    return c
+    import construire as co
+    return co.cle_personnages()
 
 
 @pytest.fixture(scope="module")
@@ -50,8 +48,6 @@ def session():
     e = ph.Emu(cle())
     e.overlay()
     e.cmd(f"load-mem {binf} C000")
-    (d / "vide.bin").write_bytes(bytes([0]))
-    e.cmd(f"load-mem {d / 'vide.bin'} 8E50")     # le fichier de la salle est vide (octet n = 0)
     yield e, lab, d
     e.fin()
 
@@ -100,16 +96,15 @@ def modele(ecran, persos, wipes):
                 mem[ligne * COLS + col] = 0x40
     ecran = bytes(mem)
     for x, off, y, img, op, typ, tab, cu, cd, cl, cr in persos:
-        f = (cle() / f"POP/C{tab}/{img:03d}.IMG").read_bytes()
+        larg, haut, octets = io.image_perso(tab, img)
         mode = op & 0x7F
-        ecran = test_lay.oracle(ecran, f[2:], f[0], f[1], x, y, SH[off], (1 if mode == 3 else mode) | (op & 0x80),
+        ecran = test_lay.oracle(ecran, octets, larg, haut, x, y, SH[off], (1 if mode == 3 else mode) | (op & 0x80),
                                 cl, cr, cu, cd)
     return ecran
 
 
 def perso_alea(r):
     img = r.choice([5, 12, 39, 45, 60])
-    f = (cle() / f"POP/C0/{img:03d}.IMG").read_bytes()
     miroir = r.choice([0, 0x80])
     cl, cr = (0, 40) if r.random() < 0.7 else (r.randrange(0, 10), r.randrange(20, 41))
     cu, cd = (0, 192) if r.random() < 0.7 else (r.randrange(0, 60), r.randrange(100, 193))

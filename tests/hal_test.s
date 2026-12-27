@@ -66,10 +66,6 @@ appel_salle:
         sta D_LST
         lda P_LST+1
         sta D_LST+1
-        lda P_IMG
-        sta D_IMG
-        lda P_IMG+1
-        sta D_IMG+1
         jmp salle
 appel_lay:
         ldx #11

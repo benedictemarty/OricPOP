@@ -1,21 +1,16 @@
 ; Page zéro commune des routines du prototype Oric (à inclure UNE fois, avant les bibliothèques).
-D_SRC   = $F0               ; 2 octets : pixels de l'image
+D_SRC   = $F0               ; 2 octets : pixels de l'image (decor.s : adresse dans la XRAM)
 D_DST   = $F2               ; 2 octets : adresse écran du coin haut gauche
 D_LARG  = $F4               ; largeur en octets (utile : celle qui reste à l'écran pour decor.s)
 D_HAUT  = $F5               ; hauteur en lignes
 D_RET   = $F6               ; dessin.s : partie basse de l'octet précédent
 D_PAS   = $F7               ; decor.s : octets par ligne de l'image (pas dans la source)
 D_LST   = $F8               ; decor.s : 2 octets, entrée courante de la liste
-D_IMG   = $FA               ; decor.s : 2 octets, fichier d'images de la salle
-D_DAT   = $FC               ; decor.s : 2 octets, début des pixels dans ce fichier
 D_N     = $FE               ; decor.s : entrées restantes
 D_T     = $FF               ; decor.s : temporaire
-D_HDR   = $E6               ; decor.s : 2 octets, en-tête de l'image courante dans le fichier d'images
 ECRAN   = $A000
 LIGNE   = 40                ; octets par ligne de l'écran hires
 L_PTR   = $E0               ; loci.s : 2 octets, destination de la copie
-L_CNT   = $E2               ; loci.s : 2 octets, octets lus
-L_FD    = $E4               ; loci.s : descripteur du fichier ouvert
 
 ; lay.s (E6.2) : paramètres et variables. Provisoire : l'attribution définitive de la page zéro est E6.3.
 LY_IMG  = $C0               ; 2 octets : pixels de l'image, LY_LARG octets par ligne, lignes de haut en bas
@@ -51,5 +46,4 @@ LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
 
 SLOTS   = $FA30             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)
-DIMC    = $FFB0             ; antémémoire des dimensions d'images : 16 entrées de 4 octets (image, table, largeur, hauteur) (hooks.s)
 WBUF    = SLOTS + 3 * $160  ; tampon de composition hors écran des rectangles essuyés (352 octets) : le 4e emplacement d'image (oda_wcomp l'oublie après usage)

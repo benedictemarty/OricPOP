@@ -12,14 +12,15 @@ Réduction horizontale 7 -> 6 pixels : moyenne par aire, puis
   « seuil » (50 %)          : personnages, contours nets ;
   « diffusion » (Floyd-Steinberg) : décors, dont les ombres sont des trames de points isolés qu'un seuil effacerait.
 
-Fichier d'une salle (`NNSS.BIN`, NN = niveau, SS = salle) :
-  octet 0         : nombre d'images n
-  n entrées de 6 octets : table (0 = BGTAB1, 1 = BGTAB2), index (1..127), largeur (octets), hauteur,
-                    décalage (16 bits, petit-boutiste) des pixels, depuis le début de la zone de données
-  zone de données : pour chaque image, largeur x hauteur octets, lignes de haut en bas, bit 5 = pixel de
-                    gauche, bit 6 à 1 (octet de pixels hires)
+Les fichiers sont lus tels quels dans la mémoire de la LOCI (XRAM), chacun à une adresse fixe (src/loci.s) :
+  `0000.BIN` (X_PERSO) : personnages communs à tous les niveaux ; `00CC.BIN` (X_GARDE) : adversaire, CC = jeu d'images + 1 ;
+  `NNSS.BIN` (X_SALLE) : décor de la salle SS du niveau NN.
+Chacun commence par des répertoires : à 4 x numéro d'image (1 à 127), largeur (octets), hauteur, adresse XRAM des pixels
+(16 bits, petit-boutiste) ; hauteur 0 : pas d'image. Puis les pixels : largeur x hauteur octets, lignes de haut en bas, bit 5 = pixel
+de gauche, bit 6 à 1 (octet de pixels hires).
 
 Usage : python3 tools/images_oric.py [SORTIE]   (écrit les 336 salles ; défaut : build/images)"""
+import functools
 import os
 import sys
 from pathlib import Path
@@ -29,7 +30,32 @@ POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
 sys.path.insert(0, str(POP_NEO / "tools"))
 from popdata import imgtab, room  # noqa: E402
 
-ENTREE, TAILLE_ENTREE = 1, 6
+# plan de la XRAM (mêmes valeurs dans src/loci.s) ; $8000-$81FF (réglages du menu de la LOCI) et $BFFC-$FFFF ne sont pas à nous
+X_PERSO, X_MARQUE, X_SALLE, X_GARDE, X_TMP, X_FIN = 0x0000, 0x07FC, 0x8400, 0x9C00, 0xB400, 0xBFFC
+MARQUE = b"POP!"
+PAGES_PERSO = {0: 0, 1: 2, 2: 4, 4: 6, 6: 8}      # page du répertoire de chaque table commune (la page 7 : table 5, sans images)
+
+
+def assembler_xram(base, pages, images, marque=None):
+    """Contenu à lire en BASE : PAGES pages de répertoires, puis les pixels. IMAGES : [(décalage de l'entrée, largeur, hauteur, octets)]."""
+    rep, zone = bytearray(pages * 256), bytearray()
+    for entree, larg, haut, octets in images:
+        rep[entree:entree + 4] = bytes([larg, haut]) + (base + len(rep) + len(zone)).to_bytes(2, "little")
+        zone += octets
+    if marque is not None:
+        rep[marque:marque + len(MARQUE)] = MARQUE
+    return bytes(rep + zone)
+
+
+def relire_xram(donnees, base, page=0, numeros=range(1, 128)):
+    """{numéro: (largeur, hauteur, octets)} du répertoire qui commence à PAGE."""
+    sortie = {}
+    for k in numeros:
+        larg, haut, lo, hi = donnees[256 * page + 4 * k:256 * page + 4 * k + 4]
+        if haut:
+            a = lo + 256 * hi - base
+            sortie[k] = (larg, haut, donnees[a:a + larg * haut])
+    return sortie
 
 
 def pixels(img):
@@ -80,29 +106,24 @@ def vers_octets(lignes):
 FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
 
 
-CAPACITE = 0xA000 - 0x8E50      # octets réservés au fichier d'images d'une salle (relocate_oric.ROOM_IMG_TAILLE)
-
-
-def images_de_salle(niveau, salle, data=None, bord_herse=True, avec_planche=True, extras=True):
-    """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE).
-    BORD_HERSE : ajoute les 8 images de bord de herse (gate8c) quand la salle a une herse sous une case vide."""
+def images_de_salle(niveau, salle, data=None):
+    """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE), et de ceux qu'elle peut demander
+    ensuite : flammes, états d'une herse ou d'une planche branlante."""
     listes = room.build_lists(niveau, salle, data)
     images = {(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g}
     # une torche change de flamme à chaque image : si la salle en a une, il faut les 9 images de flamme
     flammes = {(0, f) for f in FLAMMES}
     if images & flammes:
         images |= flammes
-    if not extras:
-        return sorted(images)
     # une herse monte ou descend : sa position, donc l'image demandée, change à chaque image (voir _images_herse) ;
     # ses images sont visibles dans la liste de départ dès qu'elle est dans la vue (même relevée : son pied)
     planche = _images_planche(data)
-    if avec_planche and _a_une_planche(niveau, salle):
+    if _a_une_planche(niveau, salle):
         images |= planche              # une planche (case branlante) tremble : une image par état, toutes nécessaires
     herse, bord = _images_herse(data)
     if images & (herse | bord):
         images |= herse
-        if bord_herse and images & bord:
+        if images & bord:
             images |= bord
     return sorted(images)
 
@@ -128,31 +149,16 @@ def _a_une_planche(niveau, salle):
 
 
 def fichier_salle(niveau, salle, data=None, methode="diffusion"):
-    """Contenu du fichier d'images de la salle. Si la salle est trop grosse pour la mémoire (niveau 9 salle 5), on retire
-    d'abord les images de bord de herse, puis celles de la planche branlante (elles manqueront quand ces pièces bougent)."""
+    """Contenu de POP/NNSS.BIN : deux répertoires de deux pages (BGTAB1, BGTAB2), puis les pixels."""
     data = data or room.Data()
-    for bord, planche in ((True, True), (False, True), (False, False)):
-        f = _fichier(niveau, salle, data, methode, bord, planche)
-        if len(f) <= CAPACITE:
-            break
-    return f
-
-
-def _fichier(niveau, salle, data, methode, bord_herse, planche=True):
     tables = room.bg_tables(data, niveau)
-    entrees, zone = [], bytearray()
-    # d'abord les images de la liste de départ (les décalages d'en-tête de la liste .LST tiennent sur un octet), puis les autres
-    base = set(images_de_salle(niveau, salle, data, extras=False))
-    tous = images_de_salle(niveau, salle, data, bord_herse, planche)
-    for table, idx in sorted(base) + sorted(set(tous) - base):
+    images = []
+    for table, idx in images_de_salle(niveau, salle, data):
         img = tables[table][idx - 1]
-        octets = vers_octets(reduire(img, methode))
-        entrees.append((table, idx, img.width, img.height, len(zone)))
-        zone += octets
-    tete = bytearray([len(entrees)])
-    for table, idx, larg, haut, dec in entrees:
-        tete += bytes([table, idx, larg, haut, dec & 0xFF, dec >> 8])
-    return bytes(tete + zone)
+        images.append((512 * table + 4 * idx, img.width, img.height, vers_octets(reduire(img, methode))))
+    f = assembler_xram(X_SALLE, 4, images)
+    assert len(f) <= X_GARDE - X_SALLE, (niveau, salle, len(f))
+    return f
 
 
 def fichier_table(nom, methode="seuil"):
@@ -181,14 +187,7 @@ def lire_table(donnees):
 
 def lire_fichier(donnees):
     """Relit un fichier de salle : {(table, index): (largeur, hauteur, octets)}."""
-    n = donnees[0]
-    base = ENTREE + n * TAILLE_ENTREE
-    sortie = {}
-    for k in range(n):
-        table, idx, larg, haut, lo, hi = donnees[ENTREE + k * TAILLE_ENTREE:ENTREE + (k + 1) * TAILLE_ENTREE]
-        dec = base + lo + (hi << 8)
-        sortie[(table, idx)] = (larg, haut, donnees[dec:dec + larg * haut])
-    return sortie
+    return {(t, k): v for t in (0, 1) for k, v in relire_xram(donnees, X_SALLE, 2 * t).items()}
 
 
 # tables de personnages communes à tous les niveaux : numéro de table du jeu (0 à 6) -> fichier d'images d'origine
@@ -201,66 +200,36 @@ CHSET_NIVEAU = (0, 0, 0, 1, 2, 2, 3, 2, 2, 2, 2, 2, 4, 5, 5)
 CHSETS_GARDE = ("IMG.CHTAB4.GD", "IMG.CHTAB4.SKEL", "IMG.CHTAB4.FAT", "IMG.CHTAB4.SHAD", "IMG.CHTAB4.VIZ")
 
 
-CHIFFRE_GARDE = "3789A"        # dossier POP/C<chiffre> des images de l'adversaire, selon le jeu (CHSETS_GARDE) ; 5 : aucun
-
-
-def chiffre_garde(niveau):
-    """Chiffre du dossier des images de l'adversaire du niveau ('3' si le niveau n'en a pas)."""
+def numero_garde(niveau):
+    """CC du fichier POP/00CC.BIN de l'adversaire du niveau (1 si le niveau n'en a pas)."""
     jeu = CHSET_NIVEAU[niveau]
-    return CHIFFRE_GARDE[jeu] if jeu < len(CHSETS_GARDE) else "3"
+    return jeu + 1 if jeu < len(CHSETS_GARDE) else 1
 
 
-def ecrire_garde(dossier, niveau):
-    """Écrit POP/C<c>/NNN.IMG et POP/D<c>/NNN.IMG (variante retournée) : les images de l'adversaire du niveau, dans le dossier
-    de son jeu (chiffre_garde) ; les autres jeux sont laissés. Rend le nombre de fichiers."""
-    jeu = CHSET_NIVEAU[niveau]
-    if jeu >= len(CHSETS_GARDE):
-        return 0
-    c = CHIFFRE_GARDE[jeu]
-    sous = Path(dossier) / f"C{c}"
-    ret = Path(dossier) / f"D{c}"
-    sous.mkdir(parents=True, exist_ok=True)
-    ret.mkdir(parents=True, exist_ok=True)
-    images = imgtab.load(CHSETS_GARDE[jeu])
-    for img in images:
-        for d, f in ((sous, fichier_image), (ret, fichier_image_retournee)):
-            voulu = f(img)
-            fic = d / f"{img.index:03d}.IMG"
-            if not fic.exists() or fic.read_bytes() != voulu:
-                fic.write_bytes(voulu)
-    return len(images)
+@functools.lru_cache(maxsize=None)
+def fichier_persos(methode="seuil"):
+    """Contenu de POP/0000.BIN : les tables PERSOS. Un personnage est réduit au seuil : contours nets."""
+    images = [(256 * PAGES_PERSO[t] + 4 * i.index, i.width, i.height, vers_octets(reduire(i, methode)))
+              for t, nom in PERSOS.items() for i in imgtab.load(nom)]
+    f = assembler_xram(X_PERSO, 10, images, X_MARQUE - X_PERSO)
+    assert len(f) <= 0x7FFC, len(f)         # une seule lecture de la LOCI, et rien sur les réglages de son menu ($8000)
+    return f
 
 
-def fichier_image(img, methode="seuil"):
-    """Fichier d'une image de personnage (POP/Cn/NNN.IMG) : largeur, hauteur, puis les pixels (lignes de haut en bas)."""
-    return bytes([img.width, img.height]) + vers_octets(reduire(img, methode))
+@functools.lru_cache(maxsize=None)
+def fichier_garde(numero, methode="seuil"):
+    """Contenu de POP/00CC.BIN (CC = NUMERO, 1 à 5) : les images d'un adversaire (table 3 du jeu)."""
+    images = [(4 * i.index, i.width, i.height, vers_octets(reduire(i, methode))) for i in imgtab.load(CHSETS_GARDE[numero - 1])]
+    f = assembler_xram(X_GARDE, 2, images)
+    assert len(f) <= X_TMP - X_GARDE, (numero, len(f))
+    return f
 
 
-def fichier_image_retournee(img, methode="seuil"):
-    """Variante retournée (POP/Dn/NNN.IMG) : chaque ligne lue de droite à gauche, bits des 6 pixels inversés (comme revtab de lay.s)."""
-    brut = vers_octets(reduire(img, methode))
-    larg = img.width
-    inv = [0x40 | sum(((b >> k) & 1) << (5 - k) for k in range(6)) for b in range(128)]
-    out = bytearray()
-    for r in range(img.height):
-        ligne = brut[r * larg:(r + 1) * larg]
-        out += bytes(inv[b] for b in reversed(ligne))
-    return bytes([img.width, img.height]) + bytes(out)
-
-
-def ecrire_personnages(dossier):
-    """Écrit POP/Cn/NNN.IMG pour chaque image des tables PERSOS ; rend le nombre de fichiers."""
-    n = 0
-    for table, nom in PERSOS.items():
-        sous = Path(dossier) / f"C{table}"
-        sous.mkdir(parents=True, exist_ok=True)
-        for img in imgtab.load(nom):
-            (sous / f"{img.index:03d}.IMG").write_bytes(fichier_image(img))
-            retourne = Path(dossier) / f"D{table}"
-            retourne.mkdir(parents=True, exist_ok=True)
-            (retourne / f"{img.index:03d}.IMG").write_bytes(fichier_image_retournee(img))
-            n += 1
-    return n
+def image_perso(table, numero, garde=1):
+    """(largeur, hauteur, octets) de l'image NUMERO de la table du jeu (0 à 6), telle que le jeu la trouve en XRAM."""
+    if table == 3:
+        return relire_xram(fichier_garde(garde), X_GARDE, 0, [numero])[numero]
+    return relire_xram(fichier_persos(), X_PERSO, PAGES_PERSO[table], [numero])[numero]
 
 
 def main():

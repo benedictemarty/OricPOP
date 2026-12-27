@@ -33,4 +33,5 @@ erreur: jmp erreur
 
         .include "../src/decor.s"
         .include "../src/loci.s"
+revtab = 0                         ; (table de lay.s, absente ici : aucune image n'est retournée)
         .include "../src/chargesalle.s"

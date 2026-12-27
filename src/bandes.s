@@ -3,8 +3,8 @@
 ; dessiné : tous restent absents ~30 000 cycles. Ici le même travail est fait bande par bande (BANDE lignes) : chaque opération
 ; (remise d'un fond, sauvegarde, dessin) ne touche que des lignes d'écran, donc le résultat est celui de la voie ordinaire ; mais à
 ; chaque instant une seule bande est incomplète.
-;   Phase 1 (`oda_mid` avec oda_cmp = 1, rien n'est dessiné) : pour chaque personnage de la liste mid, son image est lue sur la
-;     clé dans son emplacement (SLOTS, une image par emplacement, conservée d'une trame à l'autre : un garde immobile n'est pas relu),
+;   Phase 1 (`oda_mid` avec oda_cmp = 1, rien n'est dessiné) : pour chaque personnage de la liste mid, son image est copiée de
+;     la XRAM dans son emplacement (SLOTS, une image par emplacement, conservée d'une trame à l'autre : un garde immobile n'est pas relu),
 ;     ses paramètres de dessin LY_* sont mémorisés (cm_store) et son rectangle calculé (peel_rect).
 ;   Phase 2 (`cmp_frame`) : pour chaque bande, remise des anciens fonds (du dernier au premier), puis pour chaque personnage dans
 ;     l'ordre : sauvegarde du fond de la bande, dessin de la bande par `lay` (fenêtre LY_CU/LY_CD réduite à la bande).
@@ -44,8 +44,6 @@ cm_dir:  .byte 0
 cm_j:    .byte 0
 cm_bgb:  .byte 0                ; 1 : les images bg sont dessinées dans les bandes (flammes sur un fond sauvegardé)
 cm_nb:   .byte 0
-bg_hl:   .fill 16
-bg_hh:   .fill 16
 bg_ix:   .fill 16
 cm_ch:   .byte 0
 cm_x:    .byte 0
@@ -520,18 +518,14 @@ cf_t:   stx cm_j
 cm_inval:
         lda #0
         sta cm_pv
-        ldx #63                     ; antémémoire des dimensions (hooks.s)
--       sta DIMC,x
-        dex
-        bpl -
+        sta oda_ci                  ; IMG_BUF aussi
         ldx #ME - 1
-        lda #0
 -       sta sl_img,x
         dex
         bpl -
         rts
 
-; Images bg de la liste d'origine, avec leur en-tête (une seule recherche par trame) et leur rectangle (structures 60 + 6 x b de cm_s).
+; Images bg de la liste d'origine, avec leur rectangle (structures 60 + 6 x b de cm_s).
 ; Sortie : C = 1 si elles sont trop nombreuses.
 cm_bgprep:
         ldx #1
@@ -542,8 +536,8 @@ bp_l:   cpx POP_bgX
         rts
 bp_e:   stx oda_x
         lda POP_bgIMG,x
-        jsr oda_cherche
-        bcc bp_c1                   ; absente du fichier de la salle : ignorée, comme oda_un
+        jsr x_decor
+        bne bp_c1                   ; absente de la salle : ignorée, comme oda_un
         jmp bp_n
 bp_c1:
         ldx cm_nb
@@ -551,11 +545,9 @@ bp_c1:
         bcc +
         sec
         rts
-+       ldy #2
-        lda (D_HDR),y               ; largeur
++       lda x_hdr                   ; largeur
         sta D_T
-        iny
-        lda (D_HDR),y               ; hauteur
+        lda x_hdr+1                 ; hauteur
         sta D_N
         ldx oda_x
         lda POP_bgY,x               ; bas = YCO + 1, haut = bas - hauteur
@@ -593,10 +585,6 @@ bp_c2:
         jmp bp_n
 bp_c3:
         ldx cm_nb
-        lda D_HDR
-        sta bg_hl,x
-        lda D_HDR+1
-        sta bg_hh,x
         lda oda_x
         sta bg_ix,x
         txa
@@ -636,30 +624,22 @@ bb_l:   lda cm_j
         cmp cm_l1
         bcs bb_n
         ldx cm_j
-        lda bg_hl,x
-        sta D_HDR
-        lda bg_hh,x
-        sta D_HDR+1
         ldy bg_ix,x
+        lda POP_bgIMG,y
+        sta oda_mini+1
         lda POP_bgX,y
         sta oda_mini+2
         lda POP_bgY,y
         sta oda_mini+3
         lda POP_bgOP,y
         sta oda_mini+4
-        lda #<(oda_mini+1)
-        sta D_LST
-        lda #>(oda_mini+1)
-        sta D_LST+1
-        lda #1
-        sta D_N
         lda cm_l0
         sta DB_TOP
         lda cm_l1
         sta DB_BOT
         lda #2
         sta DB_ON
-        jsr s_ent2
+        jsr oda_un
         lda #0
         sta DB_ON
 bb_n:   inc cm_j

@@ -19,7 +19,7 @@ _absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (POP_NEO / "
 pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou build/asm de Neo6502POP absent")
 if not _absent:
     import construire as co  # noqa: E402
-    from construire import cle_personnages, cle_salles, symbole  # noqa: E402
+    from construire import cle_salles, symbole  # noqa: E402
     import salle_oric as so  # noqa: E402
     import images_oric as io  # noqa: E402
     sys.path.insert(0, str(ROOT / "tests"))
@@ -48,7 +48,7 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
     d = Path(tempfile.mkdtemp(prefix="start-"))
     brut = co.niveau_brut(niveau, depart=depart)
     libs, programme, lab = co.assembler_jeu(modules, d, niveau, jeu=False, dessin=dessin, trames=trames, cadence=cadence, touche=touche)
-    e = ph.Emu(cle_salles(niveau, [k for k in (salle_apres, depart[0] if depart else 0) if k]) if dessin else tempfile.mkdtemp(prefix="usb-"))
+    e = ph.Emu(cle_salles(niveau, {k for k in (salle_apres, depart[0] if depart else brut_salle(niveau)) if k}) if dessin else tempfile.mkdtemp(prefix="usb-"))
     try:
         co.charger(e, d, co.segments(modules, niveau, brut, libs, programme), lab["debut"])
         e.cmd(f"break {lab['fin']:X}")
@@ -90,8 +90,10 @@ def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0,
                 globals()["DERNIER_LISTES"] = lire_listes(lab["of_fast"])
             e.cmd("continue")
             e.attendre("EVT stopped")
-            globals()["DERNIER_IMAGES"] = lire(e, ro.ROOM_IMG, 0x1000) + lire(e, ro.ROOM_IMG + 0x1000, ro.ROOM_IMG_TAILLE - 0x1000)
-            return apres, lec(), etat, cycles, flammes
+            complet = lec()
+            if salle_apres:
+                globals()["DERNIER_IMAGES"] = e.lire_xram(io.X_SALLE, io.X_GARDE - io.X_SALLE)
+            return apres, complet, etat, cycles, flammes
         sym = {n: symbole(modules, n) for n in LECTURES}
         if dessin:
             ecran = b"".join(lire(e, a, min(0x1000, 0xA000 + 7680 - a)) for a in range(0xA000, 0xA000 + 7680, 0x1000))
@@ -142,8 +144,7 @@ def test_decor_de_la_salle_de_depart_par_les_listes_d_origine(modules, niveau):
         if typ & 0x7F == 0:
             off, cl, cr, cu, cd, tab = 0, 0, 40, 0, 192, 0
         if typ & 0x80:
-            f = (cle_personnages() / f"POP/C{tab}/{img:03d}.IMG").read_bytes()
-            larg, haut, pix = f[0], f[1], f[2:]
+            larg, haut, pix = io.image_perso(tab, img, io.numero_garde(niveau))
         else:
             larg, haut, pix = images[(p["IMG"] >> 7, img)]
         mode = p["OP"] & 0x7F
@@ -228,7 +229,7 @@ def test_cadence_douze_images_par_seconde(modules):
 
 def test_changement_de_salle_recharge_les_images(modules):
     """Niveau 1 : le prince est dans la salle 1 ; on la déclare changée en 2 : le redessin charge POP/0102.BIN dans
-    la zone d'images (la clé de test) et l'écran est le décor de la salle 2 (flammes de torche exceptées)."""
+    la XRAM (la clé de test) et l'écran est le décor de la salle 2 (flammes de torche exceptées)."""
     data = room.Data()
     _, ecran, _, _, _ = executer(modules, 1, data, dessin=True, trames=1, salle_apres=2)
     fichier = io.fichier_salle(1, 2, data)
@@ -334,7 +335,7 @@ def test_changement_de_niveau_charge_le_niveau_suivant(modules):
         time.sleep(1.0)
         arret()
         fichier = io.fichier_salle(3, depart, data)
-        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier           # les images de la salle de départ du niveau 3
+        assert e.lire_xram(io.X_SALLE, len(fichier)) == fichier           # les images de la salle de départ du niveau 3
     finally:
         e.p.terminate()
 
@@ -404,7 +405,7 @@ def test_mort_puis_bouton_relance_le_niveau(modules):
         assert lire(e, s("VisScrn"), 1)[0] == brut[2048 + 64]
         assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
         fichier = io.fichier_salle(2, brut[2048 + 64], data)
-        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier
+        assert e.lire_xram(io.X_SALLE, len(fichier)) == fichier
     finally:
         e.p.terminate()
 
@@ -445,10 +446,10 @@ def test_fichier_illisible_message_puis_reprise(modules, cas):
         assert not _message(e)
         niveau, salle = (1, 2) if cas == "salle" else (2, brut[2048 + 64])
         assert lire(e, s("level"), 1)[0] == niveau
-        fichier = io.fichier_salle(niveau, salle, data)
-        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier
         if cas == "niveau":
             assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
+        fichier = io.fichier_salle(niveau, salle, data)
+        assert e.lire_xram(io.X_SALLE, len(fichier)) == fichier
     finally:
         if cache.exists():
             cache.rename(absent)

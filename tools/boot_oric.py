@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """E11 : démarrage réel du jeu, sans run_oric.py. Fabrique POP.TAP (le chargeur src/boot.s, en $0500) et POP/BOOT.BIN
-(les enregistrements que le chargeur recopie en RAM : zéros, modules d'origine, stubs, niveau, bibliothèques, harnais, images de la
-salle, puis l'adresse de lancement). Usage : python3 tools/boot_oric.py [--level N] [--room K]
+(les enregistrements que le chargeur recopie en RAM : zéros, modules d'origine, stubs, niveau, bibliothèques, programme, puis
+l'adresse de lancement). Usage : python3 tools/boot_oric.py [--level N] [--room K]
 Le jeu lit ensuite ses salles et ses images dans POP/ sur la même clé (build/oric/cle)."""
 import argparse
 import os

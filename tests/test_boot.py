@@ -69,5 +69,5 @@ def test_le_jeu_demarre_seul_depuis_le_tap(tmp_path):
         e.p.terminate()
     d = ImageChops.difference(Image.open(boot).convert("RGB"), Image.open(ref).convert("RGB")).getbbox()
     assert Image.open(boot).getbbox() is not None
-    # même image qu'avec run_oric.py, aux flammes de torche près (animées, d'une phase à l'autre)
-    assert d is None or (d[0] >= 40 and d[2] <= 80 and d[1] >= 55 and d[3] <= 95), d
+    # même image qu'avec run_oric.py, aux flammes des deux torches près (octets 5 et 9 ; animées, d'une phase à l'autre)
+    assert d is None or (d[0] >= 28 and d[2] <= 80 and d[1] >= 55 and d[3] <= 95), d

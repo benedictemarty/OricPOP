@@ -2,8 +2,8 @@
 ; de décor à l'écran, alignée sur un octet (les images de décor n'ont pas de décalage, un octet Apple = un octet
 ; Oric). Écran de 192 lignes en haut du hires, lignes 192 à 199 libres.
 ;
-; Entrée de `salle` : D_LST -> liste, D_IMG -> fichier d'images de la salle (tools/images_oric.py).
-;   liste : octet n, puis n entrées de 4 octets : décalage de l'en-tête de l'image dans le fichier, colonne X
+; Entrée de `salle` : D_LST -> liste ; les images de la salle sont dans la XRAM de la LOCI (loci.s, x_decor).
+;   liste : octet n, puis n entrées de 4 octets : image (bit 7 : seconde table ; absente : ignorée), colonne X
 ;           (octets), ligne YCO du BAS de l'image (1 à 191), mode (0 ET, 1 OU, 2 STA, 4 MASQUE = ET avec le
 ;           complément des pixels, pour effacer la forme de l'image)
 ; Comme l'original : l'image est coupée en haut si elle dépasse (lignes < 0), et à droite au bord de l'écran.
@@ -15,32 +15,20 @@ salle:
         sta D_N
         bne s_deb
         rts
-s_deb:  jsr s_dat
-        inc D_LST           ; saute le compteur
+s_deb:  inc D_LST           ; saute le compteur
         bne s_ent
         inc D_LST+1
-s_ent:  ldy #0
-        lda (D_LST),y       ; décalage de l'en-tête de l'image dans le fichier
-        clc
-        adc D_IMG
-        sta D_HDR
-        lda D_IMG+1
-        adc #0
-        sta D_HDR+1
-s_ent2: ldy #2              ; (drawall.s entre ici avec D_HDR, D_LST et D_N réglés)
-        lda (D_HDR),y       ; largeur
-        sta D_PAS
-        iny
-        lda (D_HDR),y       ; hauteur
-        sta D_HAUT
-        iny
-        lda (D_HDR),y       ; position des pixels : D_SRC = D_DAT + position
-        clc
-        adc D_DAT
-        sta D_SRC
-        iny
-        lda (D_HDR),y
-        adc D_DAT+1
+s_ent:  ldy #0              ; (drawall.s entre ici avec D_LST et D_N réglés)
+        lda (D_LST),y       ; image
+        jsr x_decor
+        bne +
+        jmp s_suiv
++       sta D_HAUT          ; hauteur
+        lda x_hdr
+        sta D_PAS           ; largeur
+        lda x_hdr+2
+        sta D_SRC           ; pixels, dans la XRAM
+        lda x_hdr+3
         sta D_SRC+1
         ldy #2              ; YCO : ligne du bas
         lda (D_LST),y
@@ -265,44 +253,29 @@ sw_ok:  ldx sb_x0
         jmp s_nrm
 sw_skip: jmp s_suiv
 
-; D_DAT = D_IMG + 1 + 6 * n : début des pixels du fichier d'images (n images, 6 octets d'en-tête chacune)
-s_dat:  ldy #0
-        lda (D_IMG),y       ; n
+; Pose D_HAUT lignes de D_LARG octets (pas de la source : D_PAS) de D_SRC (XRAM, lue par RW0) vers D_DST. Le mode est patché.
+poser:  lda D_SRC
+        sta MIA_ADDR0
+        lda D_SRC+1
+        sta MIA_ADDR0+1
+        lda D_PAS           ; octets à sauter en fin de ligne (image coupée)
+        sec
+        sbc D_LARG
         sta D_T
-        sty D_DAT+1
-        asl
-        rol D_DAT+1         ; 2n
-        clc
-        adc D_T
-        bcc +
-        inc D_DAT+1
-+       asl                 ; 6n = 2 x 3n
-        rol D_DAT+1
-        sec                 ; + 1 pour l'octet n
-        adc D_IMG
-        sta D_DAT
-        lda D_DAT+1
-        adc D_IMG+1
-        sta D_DAT+1
-        rts
-
-; Pose D_HAUT lignes de D_LARG octets (pas de la source : D_PAS) de D_SRC vers D_DST. Le mode est patché.
-poser:
 p_row:  ldy #0
-p_oct:  lda (D_SRC),y
+p_oct:  lda MIA_RW0
 p_a:    eor #$00            ; $3F pour le mode masque
 p_b:    ora #$00            ; patché : and (D_DST),y / ora (D_DST),y / ora #0
         sta (D_DST),y
         iny
         cpy D_LARG
         bne p_oct
-        clc
-        lda D_SRC
-        adc D_PAS
-        sta D_SRC
-        bcc +
-        inc D_SRC+1
-+       clc
+        ldx D_T
+        beq p_nx
+-       lda MIA_RW0
+        dex
+        bne -
+p_nx:   clc
         lda D_DST
 p_st:   adc #LIGNE          ; (opérande patché : LIGNE à l'écran, largeur du tampon en composition)
         sta D_DST

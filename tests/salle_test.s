@@ -25,13 +25,14 @@ debut:  sei
         sta D_LST
         lda #>d_liste
         sta D_LST+1
-        lda #<d_images
-        sta D_IMG
-        lda #>d_images
-        sta D_IMG+1
+        jsr im_xram                 ; images de la salle, copiées dans la XRAM
         jsr salle
 fin:    jmp fin
 
         .include "../src/decor.s"
+        .include "../src/loci.s"
+        .include "images_xram.s"
+revtab = 0                         ; (table de lay.s, absente ici : aucune image n'est retournée)
 d_liste:  .binary LISTE
 d_images: .binary IMAGES
+d_fin:

@@ -20,3 +20,4 @@ fin:    jmp fin
         .include "../src/dessin.s"
         .include "../src/decor.s"
         .include "../src/lay.s"
+        .include "../src/loci.s"

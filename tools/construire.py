@@ -41,43 +41,38 @@ def symbole(modules, nom):
     return vus.pop()
 
 
+def ecrire(chemin, octets):
+    """Écrit le fichier s'il a changé (le format ou les images évoluent)."""
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    if not chemin.exists() or chemin.read_bytes() != octets:
+        chemin.write_bytes(octets)
+
+
 def cle_personnages():
-    """Clé USB du jeu : POP/Cn/NNN.IMG pour les tables de personnages (créée une fois, dans build/oric/cle)."""
-    cle = CLE
-    if not (cle / "POP/C0/001.IMG").exists():
-        io.ecrire_personnages(cle / "POP")
-    return cle
+    """Clé USB du jeu (build/oric/cle), avec les images des personnages : POP/0000.BIN (communs), POP/0001.BIN à 0005.BIN (adversaires)."""
+    ecrire(CLE / "POP/0000.BIN", io.fichier_persos())
+    for k in range(1, len(io.CHSETS_GARDE) + 1):
+        ecrire(CLE / f"POP/{k:04d}.BIN", io.fichier_garde(k))
+    return CLE
 
 
 def cle_salles(niveau, salles):
-    """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue),
-    POP/NN00.BIN (le niveau) et les images de l'adversaire de ce niveau (POP/C3, C7, C8, C9 ou CA)."""
+    """La clé du jeu, avec POP/NNSS.BIN des salles demandées et POP/NN00.BIN (le niveau), à jour."""
     cle = cle_personnages()
-    marque = cle / f"POP/C{io.chiffre_garde(niveau)}/OK"
-    if not marque.exists():
-        io.ecrire_garde(cle / "POP", niveau)
-        marque.write_text("1")
     data = room.Data()
-    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()      # le niveau lui-même : POP/NN00.BIN (changement de niveau)
-    f0 = cle / f"POP/{niveau:02d}00.BIN"
-    if not f0.exists() or f0.read_bytes() != brut:
-        f0.write_bytes(brut)
+    ecrire(cle / f"POP/{niveau:02d}00.BIN", (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
     for k in salles:
-        f = cle / f"POP/{niveau:02d}{k:02d}.BIN"
-        voulu = io.fichier_salle(niveau, k, data)
-        if not f.exists() or f.read_bytes() != voulu:      # (le jeu ne lit plus les listes .LST : seulement les images)
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(voulu)
+        ecrire(cle / f"POP/{niveau:02d}{k:02d}.BIN", io.fichier_salle(niveau, k, data))
     return cle
 
 
 def texte_symboles(modules):
-    """symboles.inc du harnais : adresses POP_*, et la macro des tables par niveau (fond du décor, dossier des images du garde)."""
+    """symboles.inc du harnais : adresses POP_*, et la macro des tables par niveau (fond du décor, numéro du fichier des images du garde)."""
     data = room.Data()
     bg = ", ".join(str(data.bgset1[n]) for n in range(15))
-    gs = ", ".join(f"'{io.chiffre_garde(n)}'" for n in range(15))
+    gs = ", ".join(str(io.numero_garde(n)) for n in range(15))
     return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
-            + "ADR_NIV = $02F8\nADR_NEUF = $02F9\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
+            + "ADR_NIV = $02F8\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
             + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n")
 
 
@@ -97,7 +92,7 @@ def definitions(niveau=1, jeu=True, dessin=True, trames=0, cadence=0, touche=(0,
     """Les paramètres d'assemblage (-D) de src/main.s."""
     defs = {"LEVELNO": niveau, "BGSET": room.Data().bgset1[niveau], "DRAW": int(dessin), "RUN": int(jeu),
             "FRAMES": trames, "PACE": cadence, "KEYCOL": touche[0], "KEYBIT": touche[1], "KEYAFTER": touche[2],
-            "ROOMIMG": ro.ROOM_IMG, "PEELBASE": ro.PEEL_BASE, "PREVBASE": ro.PREV_BASE, "HARNAIS": ro.HARNAIS}
+            "PEELBASE": ro.PEEL_BASE, "PREVBASE": ro.PREV_BASE, "HARNAIS": ro.HARNAIS}
     return [f"{n}={v}" for n, v in defs.items()]
 
 
@@ -116,8 +111,6 @@ def segments(modules, niveau, brut, libs, programme):
     if libs:
         s.append((ro.HAL, Path(libs).read_bytes()))
     s.append((ro.HARNAIS, Path(programme).read_bytes()))
-    if libs:
-        s.append((ro.ROOM_IMG, io.fichier_salle(niveau, brut[OFF_DEPART], room.Data())))
     return s
 
 

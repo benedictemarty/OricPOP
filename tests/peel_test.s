@@ -16,7 +16,6 @@ POP_clrSEL = $68
 POP_clrDESEL = $69
 PEEL_FIN = $F060
 PREV_BASE = $9F50
-ROOM_IMG = $8E50
 
         * = $C000
         .include "../src/hooks.s"
@@ -42,6 +41,11 @@ debut:  sei
         lda #>PEELBASE
         sta peel_base+1
         jsr peel_init
+        lda #0                      ; personnages communs : POP/0000.BIN de la clé
+        tax
+        jsr nom_salle
+        lda #>X_PERSO
+        jsr x_lire
 rep:    jsr oric_drawall
 fin:    jmp fin
 

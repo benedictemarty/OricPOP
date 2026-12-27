@@ -3,8 +3,7 @@
 
 La liste vient des listes bg puis fore de SURE (rendu de référence de Neo6502POP). Les entrées « mid »
 (bulles des fioles, dessinées avec un décalage de 0 à 6 pixels) ne sont pas dessinées par ce livrable.
-Format de la liste : octet n, puis par entrée : décalage de l'en-tête de l'image dans le fichier d'images,
-colonne, ligne du bas, mode (0 ET, 1 OU, 2 STA, 4 MASQUE)."""
+Format de la liste : octet n, puis par entrée : image (bit 7 : seconde table), colonne, ligne du bas, mode (0 ET, 1 OU, 2 STA, 4 MASQUE)."""
 import sys
 from pathlib import Path
 
@@ -26,14 +25,13 @@ def liste(niveau, salle, data=None):
     """(octets de la liste, octets du fichier d'images) de la salle."""
     data = data or room.Data()
     fichier = io.fichier_salle(niveau, salle, data)
-    n = fichier[0]
-    place = {(fichier[1 + 6 * k], fichier[2 + 6 * k]): 1 + 6 * k for k in range(n)}
+    images = io.lire_fichier(fichier)
     es = entrees(niveau, salle, data)
     sortie = bytearray([len(es)])
     for table, idx, x, y, op in es:
         assert 1 <= y <= 191 and x <= 39, (x, y)
-        assert place[(table, idx)] <= 255, "la liste .LST code le décalage d'en-tête sur un octet (drawall.s n'a pas cette limite)"
-        sortie += bytes([place[(table, idx)], x, y, op])
+        assert (table, idx) in images
+        sortie += bytes([table << 7 | idx, x, y, op])
     return bytes(sortie), fichier
 
 

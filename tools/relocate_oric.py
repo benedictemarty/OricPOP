@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -24,7 +25,7 @@ SORTIE = RACINE / "build/oric/asm"
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # programme principal (src/main.s) : page 2, assemblé à part des bibliothèques (248 octets au plus)
-IMG_BUF = 0xE714       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
+IMG_BUF = 0xE714       # une image de personnage : 2 + 9 x 41 = 371 octets au plus
 PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
 PEEL_BASE = 0xE888     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
 PEEL_FIN = 0xEE88      # (1536 octets : deux moitiés de 768)
@@ -52,8 +53,6 @@ ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 31
 # modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
 # (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
 STUB_DECALAGES = {"specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
-ROOM_IMG_TAILLE = 0xA000 - 0x8E50     # la plus grosse salle fait 4695 octets (avec les 9 flammes de torche et les images des herses)
-ROOM_LST_TAILLE = 0
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
 # entrées de la table de sauts de SPECIALK reprises du code d'origine : position dans la table de hooks.s -> position dans SPECIALK
 ENTREES_SPECIALK = {1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 1}     # facejstk, saveselect, loadselect, savedesel, loaddesel, initinput, clrjstk
@@ -65,7 +64,7 @@ def _taille(nom):
 
 
 def _plan():
-    """Adresses de tout : modules, puis données, puis tampons de la salle, à la suite de $0600."""
+    """Adresses de tout : modules, puis données, à la suite de $0600."""
     cur, adr, pris = VARS_FIN, {}, {}
     for nom, sym in ORDRE:
         if nom in ABSOLUS:
@@ -87,8 +86,6 @@ def _plan():
             cur = (cur + 15) & ~15
     for nom, d in STUB_DECALAGES.items():
         adr[nom] = adr["stubs"] + d
-    adr["room_img"], adr["room_lst"] = cur, 0xDB00     # la liste de la salle suit les bibliothèques (HAL)
-    cur += ROOM_IMG_TAILLE
     return adr, cur
 
 
@@ -97,7 +94,6 @@ MODULES = {nom: (sym, _ADR[sym]) for nom, sym in ORDRE}
 DONNEES = {sym: _ADR[sym] for sym, _ in ZONES if sym != "salle0"}
 DONNEES.update({n: _ADR[n] for n in STUB_DECALAGES})
 STUBS = {n: _ADR[n] for n in STUB_DECALAGES}
-ROOM_IMG, ROOM_LST = _ADR["room_img"], _ADR["room_lst"]
 PREV_BASE = IMG_BUF - PREV_TAILLE
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
@@ -178,19 +174,28 @@ def symboles(chemin):
 
 
 def construire(modules=None):
-    """Assemble les modules ; rend {module: (adresse, octets, symboles)}."""
+    """Assemble les modules ; rend {module: (adresse, octets, symboles)}. Le travail est fait dans un dossier privé, dont les fichiers
+    remplacent un à un ceux de SORTIE : plusieurs constructions peuvent tourner en même temps."""
     SORTIE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="asm-", dir=SORTIE.parent) as travail:
+        resultat = _construire(modules, Path(travail))
+        for f in Path(travail).iterdir():
+            os.replace(f, SORTIE / f.name)
+    return resultat
+
+
+def _construire(modules, sortie):
     resultat = {}
     for nom in modules or MODULES:
         src = (POP_NEO / "build/asm" / f"{nom}.asm").read_text(encoding="utf-8")
-        asm = SORTIE / f"{nom}.asm"
+        asm = sortie / f"{nom}.asm"
         asm.write_text(reecrire(src, nom), encoding="utf-8")
-        r = subprocess.run(["64tass", "-q", "-Wno-portable", "-C", "-a", "--nostart", "-L", str(SORTIE / f"{nom}.lst"),
-                            "-l", str(SORTIE / f"{nom}.sym"), "-o", str(SORTIE / f"{nom}.bin"), str(asm)],
+        r = subprocess.run(["64tass", "-q", "-Wno-portable", "-C", "-a", "--nostart", "-L", str(sortie / f"{nom}.lst"),
+                            "-l", str(sortie / f"{nom}.sym"), "-o", str(sortie / f"{nom}.bin"), str(asm)],
                            capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(f"{nom} : {r.stderr[:2000]}")
-        sym, binaire = symboles(SORTIE / f"{nom}.sym"), SORTIE / f"{nom}.bin"
+        sym, binaire = symboles(sortie / f"{nom}.sym"), sortie / f"{nom}.bin"
         if nom == "TOPCTRL":
             binaire.write_bytes(detourner(binaire.read_bytes(), sym))
         resultat[nom] = (MODULES[nom][1], binaire.read_bytes(), sym)

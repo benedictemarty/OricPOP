@@ -5,11 +5,9 @@
         .cpu "6502"
         .include "symboles.inc"
 lv_niv = ADR_NIV                   ; niveau en cours (changement de niveau)
-lv_neuf = ADR_NEUF                 ; 1 : changement de niveau, images de la salle à charger
         .if DRAW && LIBS            ; partie 1 : bibliothèques, en $C000 (le harnais est assemblé à part, en HARNAIS)
         * = $C000
         .include "zp.s"
-ROOM_IMG = ROOMIMG
 PEEL_FIN = $EE88
 PREV_BASE = PREVBASE
         .include "hooks.s"
@@ -37,7 +35,7 @@ fin_bibliotheques:
         .include "son.s"
         .include "erreur.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
-tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
+tb_gs:  #MAC_GS                     ; fichier des images de l'adversaire (POP/00CC.BIN) par niveau
         .if RUN
 ; Changement de niveau (LoadNextLevel d'origine, sans les scènes) : lit POP/NN00.BIN (le niveau) dans blueprnt, le début de niveau
 ; (redebut) refait le reste. Niveau illégal : on recommence le niveau en cours.
@@ -50,14 +48,13 @@ rn_ill: lda POP_level
 rn_ok:  sta lv_niv
         ldx #0
         jsr nom_salle              ; A = niveau, X = salle 0 : "1:/POP/NN00.BIN"
+        lda #>X_TMP
+        jsr x_sur
         lda #<BLUEPRINT
         sta L_PTR
         lda #>BLUEPRINT
         sta L_PTR+1
-        jsr charger_sur
-        lda #1
-        sta lv_neuf
-        rts
+        jmp x_ram
 ; Sorties du code d'origine : fin de partie (niveau 1), mort (niveau en cours : NextLevel = level) et niveau suivant.
 ; Le niveau est relu sur la clé (l'état des herses, gardes et potions a changé), puis le début de niveau remet la pile à zéro.
 rn_partie:
@@ -99,10 +96,8 @@ debut:  sei
         lda #30
         sta $BFDF
         .endif
-        lda #LEVELNO              ; (lv_niv, lv_neuf : fin de la page 2, hors du harnais)
+        lda #LEVELNO              ; (lv_niv : fin de la page 2, hors du harnais)
         sta lv_niv
-        lda #0
-        sta lv_neuf
 redebut:
         lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
         sta $0314
@@ -119,8 +114,9 @@ redebut:
         stx POP_level
         stx POP_NextLevel
         .if DRAW
-        lda tb_gs,x               ; dossier des images de l'adversaire de ce niveau
+        lda tb_gs,x               ; images des personnages et de l'adversaire de ce niveau, lues dans la XRAM
         sta gset
+        jsr charger_persos
         .endif
         jsr POP_SETINITIALS       ; niveau brut -> état de départ (E6.4a)
         .if DRAW
@@ -159,19 +155,11 @@ redebut:
         jsr POP_PrepCut
         .if DRAW
         lda POP_VisScrn
-        sta oric_salle             ; salle dont les images sont chargées (par le script de test)
-        .if RUN
-        lda lv_neuf                ; niveau suivant : ses images de salle ne sont pas encore en mémoire
-        beq +
+        sta oric_salle
+        tax
+        jsr charger_visible        ; images de la salle de départ
         jsr cm_inval
-        ldx POP_VisScrn
-        lda POP_level
-        jsr charger_decor
-        lda #0
-        sta lv_neuf
-+
-        .endif
-        lda #<PEELBASE             ; tampon des fonds sauvegardés : juste après le fichier d'images de la salle
+        lda #<PEELBASE             ; tampon des fonds sauvegardés
         sta peel_base
         lda #>PEELBASE
         sta peel_base+1

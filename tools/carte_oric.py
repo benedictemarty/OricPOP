@@ -22,7 +22,7 @@ def blocs(modules):
     _, lab = ph.assembler(co.SOURCE, [*co.definitions(), "LIBS=1"], include=d)
     b = [(f"{nom} (code d'origine)", adr, ro.TAILLES_FIXES.get(nom, len(octets))) for nom, (adr, octets, _) in modules.items()]
     b += [("programme principal (`src/main.s`)", ro.HARNAIS, programme.stat().st_size),
-          ("niveau en cours, drapeau de changement", 0x02F8, 2),
+          ("niveau en cours", 0x02F8, 1),
           ("variables d'origine de `$200-$3FF`", ro.VARS, ro.VARS_FIN - ro.VARS),
           ("`imlists` : listes de dessin", ro.DONNEES["imlists"], 0xA00),
           ("« salle 0 » (zéros) et `blueprnt` (niveau)", ro.DONNEES["blueprnt"] - 0x100, 0x100 + 2304),
@@ -30,14 +30,12 @@ def blocs(modules):
           ("`mobtables` et `savedgame`", ro.DONNEES["mobtables"], 0xF0 + 6),
           ("`textline`", ro.DONNEES["textline"], 40),
           ("remplacements `rts` des modules non portés", ro.DONNEES["stubs"], ro.STUBS_TAILLE),
-          ("images de la salle", ro.ROOM_IMG, ro.ROOM_IMG_TAILLE),
           ("bibliothèques de l'Oric", ro.HAL, lab["fin_bibliotheques"] - ro.HAL),
           ("liste mid précédente", ro.PREV_BASE, ro.PREV_TAILLE),
           ("tampon d'une image de personnage", lab["IMG_BUF"], 372),
           ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
           ("sons, message, changement de niveau", ro.NIVEAU, lab["fin_niveau"] - ro.NIVEAU),
-          ("emplacements d'images (SLOTS)", lab["SLOTS"], 4 * 0x160),
-          ("antémémoire des dimensions (DIMC)", lab["DIMC"], 64)]
+          ("emplacements d'images (SLOTS)", lab["SLOTS"], 4 * 0x160)]
     return sorted(b, key=lambda x: x[1])
 
 

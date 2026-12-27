@@ -64,8 +64,6 @@ def test_equivalences_non_portees():
 
 
 def test_places_pour_les_personnages(modules):
-    """Les fonds sauvegardés sous les personnages : au moins deux rectangles de prince (au plus 10 x 41 octets), et la
-    plus grosse salle (4302 octets) tient dans le tampon des images de la salle."""
+    """Les fonds sauvegardés sous les personnages : au moins deux rectangles de prince (au plus 10 x 41 octets)."""
     assert ro.PEEL_FIN - ro.PEEL_BASE >= 2 * 10 * 41      # un prince et un garde
-    assert ro.ROOM_IMG_TAILLE >= 4302
-    assert ro.ROOM_IMG + ro.ROOM_IMG_TAILLE <= 0xA000
+    assert ro.FIN_BAS <= 0x9000         # zone libre (Emu.lire_xram y place son programme)

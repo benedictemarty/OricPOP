@@ -505,3 +505,25 @@ La boucle principale était dans `tests/start_test.s` et les outils importaient 
 
 `tools/carte_oric.py` mesure tous les blocs sur l'assemblage réel du jeu et écrit `docs/CARTE.md`. `tests/test_carte.py` s'en sert : avant, il assemblait une copie de la liste des
 bibliothèques avec des symboles factices, et prenait pour le bloc `NIVEAU` toute la place disponible, donc ne pouvait pas y voir un débordement.
+
+### E14-1 : images dans la mémoire de la LOCI (US-013)
+
+Avant, les images de la salle occupaient 4,5 Ko de RAM et chaque image de personnage était un fichier de la clé : 5 à 6 ouvertures de fichier par image du jeu. Désormais tout reste dans
+la XRAM de la LOCI (64 Ko), lue par RW0 :
+
+| XRAM | Contenu | Fichier |
+|---|---|---|
+| `$0000-$7F86` | personnages communs (tables 0, 1, 2, 4, 6) | `POP/0000.BIN` |
+| `$8000-$81FF` | laissé à la LOCI : réglages de son menu | |
+| `$8400-$9BFF` | décor de la salle | `POP/NNSS.BIN` |
+| `$9C00-$B3FF` | adversaire du niveau | `POP/0001.BIN` à `0005.BIN` |
+| `$B400-$BFFB` | passage des fichiers copiés en RAM (niveau) | `POP/NN00.BIN` |
+
+- Chaque fichier commence par ses répertoires : largeur, hauteur et adresse des pixels à 4 x numéro d'image. Une image se trouve en une lecture (avant : recherche linéaire dans l'en-tête).
+- `DIMCHAR` lit ce répertoire : l'antémémoire `DIMC` a disparu, et les 700 fichiers `POP/Cn`, `POP/Dn` avec elle (l'image retournée est faite pendant la copie).
+- Les trois zones sont relues à chaque début de niveau. Le menu de la LOCI (bouton Action) sauve la RAM dans la XRAM, à partir de `$0000` : `x_intact` vérifie une marque à chaque image du jeu
+  et relit tout si elle a disparu.
+- La LOCI refuse une lecture dont la taille demandée dépasse la fin de la XRAM : `x_lire` la calcule selon l'adresse.
+- Plus aucune image retirée du fichier d'une salle trop grosse (niveau 9, salle 5).
+- Gain de temps sous Phosphoric : 4 à 6 % seulement, car l'émulateur ouvre les fichiers instantanément. Sur un vrai Oric, le coût des ouvertures évitées n'est pas connu.
+- Tests : `tests/test_xram.py` (plan, marque, aucune ouverture de fichier pendant 60 images du jeu, XRAM recouverte puis relue).
