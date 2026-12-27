@@ -25,7 +25,9 @@ def parcourir(modules):
     mem = {a + i: b for a, octets, _ in modules.values() for i, b in enumerate(octets)}
     source = "".join(f.read_text(encoding="utf-8") for f in (co.RACINE / "src").glob("*.s"))
     a_faire = [co.symbole(modules, n) for n in co.NOMS if re.search(rf"\bj(sr|mp)\s+POP_{n}\b", source)]
-    vus = {ro.SUITE + 3 * i for i in range(len(ro.ENTREES_SUITE))}      # les détours y mènent : ce n'est plus le code d'origine
+    a_faire += [modules["FRAMEADV"][2][n] for n in co.NOMS_FA if re.search(rf"\bj(sr|mp)\s+FA_{n}\b", source)]
+    vus = {ro.SUITE + 3 * i for i in range(len(ro.ENTREES_SUITE))} | {ro.VITE + 3 * i for i in range(len(ro.ENTREES_VITE))}
+    vus |= {ro.COPIES + 3 * i for i in range(len(ro.ENTREES_COPIES))}      # les détours y mènent : ce n'est plus le code d'origine
     code, donnees = set(), set()
     while a_faire:
         p = a_faire.pop()

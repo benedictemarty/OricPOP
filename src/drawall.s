@@ -15,15 +15,27 @@ oda_chg:  .byte 0                 ; 1 : le décor a changé (autre chose que des
 ; La page zéro $C0-$FF sert aux routines de dessin ET aux variables du code d'origine (VisScrn en $CB, ...) :
 ; l'entrée publique la sauvegarde et la rétablit (64 octets, environ 1 200 cycles).
 oric_drawall:
-        ldx #$3F
+        ldx #$0F
 -       lda $C0,x
         sta oda_zp,x
+        lda $D0,x
+        sta oda_zp+$10,x
+        lda $E0,x
+        sta oda_zp+$20,x
+        lda $F0,x
+        sta oda_zp+$30,x
         dex
         bpl -
         jsr oda_core
-        ldx #$3F
+        ldx #$0F
 -       lda oda_zp,x
         sta $C0,x
+        lda oda_zp+$10,x
+        sta $D0,x
+        lda oda_zp+$20,x
+        sta $E0,x
+        lda oda_zp+$30,x
+        sta $F0,x
         dex
         bpl -
         rts
@@ -86,9 +98,7 @@ oda_mi: lda #0                      ; images définitives de la liste mid
 -       cpx POP_midX
         beq +
         bcs oda_fd
-+       lda POP_midTYP,x
-        and #$7F
-        cmp #2
++       jsr cp_prov
         beq oda_ms
         jsr cp_lit
         beq oda_ms

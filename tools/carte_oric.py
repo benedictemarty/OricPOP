@@ -40,6 +40,12 @@ def blocs(modules):
     return sorted(b, key=lambda x: x[1])
 
 
+def repris(modules):
+    """[(nom, adresse, octets, place)] des blocs logés dans du code d'origine jamais atteint."""
+    return [(f"`src/{nom}.s`", adr, len(co.assembler_bloc(modules, nom)[0]), fin - adr)
+            for nom, adr, fin in (("vite", ro.VITE, ro.VITE_FIN), ("regles", ro.SUITE, ro.SUITE_FIN), ("copies", ro.COPIES, ro.COPIES_FIN))]
+
+
 def texte(modules):
     b = blocs(modules)
     lignes = ["# Carte mémoire du jeu", "",
@@ -60,7 +66,10 @@ def texte(modules):
         if zone == 0xA000 and suivant == zone:
             lignes.append("| `$A000-$BFFF` | 8192 | écran hires, lignes de texte du bas | |")
     lignes += ["| `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |", "",
-               f"Total libre : {total} octets, en petits morceaux. La pile est en `$0100-$01FF`.", ""]
+               f"Total libre : {total} octets, en petits morceaux. La pile est en `$0100-$01FF`.", "",
+               "Blocs logés dans du code d'origine que le jeu n'atteint jamais (`tools/atteint_oric.py` en donne la liste) :", "",
+               "| Adresses | Octets | Contenu | Libres ensuite |", "|---|---|---|---|",
+               *[f"| `${a:04X}-${a + n - 1:04X}` | {n} | {nom} | {p - n or ''} |" for nom, a, n, p in repris(modules)], ""]
     return "\n".join(lignes)
 
 

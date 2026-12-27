@@ -38,6 +38,12 @@ CHOIX = 0x02FA         # niveau choisi au menu (src/titre.s), suivi de son compl
 SUITE, SUITE_FIN = 0x31F0, 0x3758
 ENTREES_SUITE = ("SUITE_REGLES", "SUITE_DEBUT", "SUITE_ENTREE", "SUITE_SAUVER", "SUITE_NOUVELLE", "GETMINLEFT", "KEEPTIME", "CONTINUEMSG", "PRINTLEVEL", "TIMELEFTMSG",
                  "SUITE_OUBLI")
+# remplacements rapides de routines d'origine (src/vite.s), à la place du dessin de l'Apple II dans GRAFIX (DRAWALL et la suite)
+VITE, VITE_FIN = 0x0826, 0x0A62
+ENTREES_VITE = (("GRAFIX", "calcblue"), ("CTRLSUBS", "RDBLOCK1"), ("FRAMEADV", "FAST"))      # calcblue : dans la table de sauts de GRAFIX
+# copies des personnages, déroulées (src/copies.s), à la place de la boucle principale de l'Apple II dans TOPCTRL
+COPIES, COPIES_FIN = 0x6EA5, 0x710D
+ENTREES_COPIES = tuple(("CTRLSUBS", n) for n in ("LOADKID", "SAVEKID", "LOADSHAD", "SAVESHAD", "LOADKIDWOP", "SAVEKIDWOP", "LOADSHADWOP", "SAVESHADWOP"))
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -105,7 +111,7 @@ OMBRE1 = FIN_BAS
 OMBRE1_LIGNES = (0xA000 - OMBRE1) // 40
 OMBRE3_LIGNES = 192 - OMBRE1_LIGNES - OMBRE2_LIGNES
 DEFINITIONS = {"CHOIX": CHOIX, "HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
-               "OMBRE3": OMBRE3, "SUITE": SUITE, "SUITE_FIN": SUITE_FIN,
+               "OMBRE3": OMBRE3, "SUITE": SUITE, "SUITE_FIN": SUITE_FIN, "VITE": VITE, "VITE_FIN": VITE_FIN, "COPIES": COPIES, "COPIES_FIN": COPIES_FIN,
                **{n: SUITE + 3 * i for i, n in enumerate(ENTREES_SUITE) if n.startswith("SUITE_")}}      # adresses passées à l'assembleur (-D) : définies ici seulement
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
@@ -156,6 +162,8 @@ def reecrire(texte, nom):
 # dans la ligne d'état (src/regles.s) : les cases du décor qui les portaient n'ont plus à être redessinées
 DETOURS = {("TOPCTRL", nom): NIVEAU + ENTREES_NIVEAU + entree for nom, entree in SORTIES.items()}
 DETOURS.update({("GAMEBG", nom): SUITE + 3 * ENTREES_SUITE.index(nom) for nom in ("CONTINUEMSG", "PRINTLEVEL", "TIMELEFTMSG")})
+DETOURS.update({cle: VITE + 3 * i for i, cle in enumerate(ENTREES_VITE)})
+DETOURS.update({cle: COPIES + 3 * i for i, cle in enumerate(ENTREES_COPIES)})
 DETOURS.update({("MISC", nom): None for nom in ("MARKKIDMETER", "MARKOPPMETER")})
 
 

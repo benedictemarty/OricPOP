@@ -12,6 +12,7 @@ import outils  # noqa: E402
 outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 
+import construire as co  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 sys.path.insert(0, str(ro.POP_NEO / "tools"))
 from popdata import level as lvlmod, room  # noqa: E402
@@ -51,6 +52,9 @@ def executer(modules, niveau, salle, data, inits=False):
         e.cmd(f"load-mem {zero} 400")
         for nom, (adr, octets, _) in modules.items():
             e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
+        for adr, octets in co.blocs(modules):
+            (d / "bloc.bin").write_bytes(octets)
+            e.cmd(f"load-mem {d / 'bloc.bin'} {adr:X}")
         e.cmd(f"load-mem {niv} {ro.DONNEES['blueprnt']:X}")
         e.cmd(f"load-mem {binf} 9F00")
         e.cmd(f"set PC {lab['debut']:X}")

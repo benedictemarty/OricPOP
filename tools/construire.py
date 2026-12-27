@@ -33,7 +33,12 @@ NOMS = ["playback", "zerosound", "soundtable", "DoShad", "level", "NextLevel", "
         "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength", "kbdX", "kbdY", "BTN0",
         "clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL", "CharPosn",
         "addmobs", "addsfx", "rnd", "entrance", "dispmsg", "SHOWTIME", "getlevelno", "message", "msgtimer", "timerequest", "milestone",
-        "FrameCount", "NextTimeMsg", "KidLife", "KidY", "KidStrength", "MaxKidStr", "OppStrength", "exitopen"]
+        "FrameCount", "NextTimeMsg", "KidLife", "KidY", "KidStrength", "MaxKidStr", "OppStrength", "exitopen",
+        "BlueType", "BlueSpec", "calcmenu", "tempblockx", "tempblocky", "tempscrn", "Mult10", "handler", "wipebuf", "redbuf", "movebuf", "floorbuf",
+        "halfbuf", "objbuf", "fredbuf", "topbuf", "BlockBot", "XCO", "Kid", "Shad", "Char", "Op"]
+# ceux de FRAMEADV seulement (FA_* dans symboles.inc)
+NOMS_FA = ("yindex", "drawobjs", "rowno", "setback", "L_FAST_cont", "colno", "getprev", "Dy", "Ay", "getbelow", "PREV", "PRECED", "sprev", "spreced",
+           "getobjid", "state", "blockxco", "objid", "RedBlockFast")
 PREFERES = {"DoShad": "TOPCTRL"}      # symboles définis dans deux modules : celui de ce module est l'adversaire du jeu
 
 
@@ -76,6 +81,7 @@ def texte_symboles(modules):
     bg = ", ".join(str(data.bgset1[n]) for n in range(15))
     gs = ", ".join(str(io.numero_garde(n)) for n in range(15))
     return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
+            + "".join(f"FA_{n} = ${modules['FRAMEADV'][2][n]:04x}\n" for n in NOMS_FA)
             + "ADR_NIV = $02F8\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
             + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n" + et.macro())
 
@@ -108,18 +114,30 @@ def assembler_jeu(modules, dossier, niveau, jeu=True, dessin=True, trames=0, cad
     return ph.assembler_en_deux(SOURCE, definitions(niveau, jeu, dessin, trames, cadence, touche), dossier, dessin)
 
 
-def assembler_regles(modules):
-    """(octets, étiquettes) de src/regles.s."""
-    with tempfile.TemporaryDirectory(prefix="regles-") as d:
+def assembler_bloc(modules, nom="regles"):
+    """(octets, étiquettes) de src/regles.s (bloc SUITE) de src/vite.s (VITE) ou de src/copies.s (COPIES)."""
+    with tempfile.TemporaryDirectory(prefix="bloc-") as d:
         (Path(d) / "symboles.inc").write_text(texte_symboles(modules))
-        b, lab = ph.assembler(RACINE / "src/regles.s", definitions(), include=d)
+        b, lab = ph.assembler(RACINE / f"src/{nom}.s", definitions(), include=d)
         return b.read_bytes(), lab
+
+
+_blocs = {}
+
+
+def blocs(modules):
+    """[(adresse, octets)] des blocs logés dans du code d'origine jamais atteint, où mènent les détours de relocate_oric.py : à charger après
+    les modules."""
+    cle = texte_symboles(modules)
+    if cle not in _blocs:
+        _blocs[cle] = [(adr, assembler_bloc(modules, nom)[0]) for adr, nom in ((ro.SUITE, "regles"), (ro.VITE, "vite"), (ro.COPIES, "copies"))]
+    return _blocs[cle]
 
 
 def segments(modules, niveau, brut, libs, programme):
     """Ce qui doit être en RAM au lancement : [(adresse, octets)]. Sans bibliothèques (LIBS = None) : essai sans dessin."""
     s = [(adr, octets) for adr, octets, _ in modules.values()]
-    s += [ro.stubs(bool(libs)), (ro.SUITE, assembler_regles(modules)[0]), (ro.DONNEES["blueprnt"], bytes(brut))]
+    s += [ro.stubs(bool(libs)), *blocs(modules), (ro.DONNEES["blueprnt"], bytes(brut))]
     if libs:
         s.append((ro.HAL, Path(libs).read_bytes()))
     s.append((ro.HARNAIS, Path(programme).read_bytes()))

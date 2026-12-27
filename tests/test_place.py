@@ -1,4 +1,4 @@
-"""Le bloc SUITE (src/regles.s) prend la place de code de SUBS que le jeu n'atteint jamais."""
+"""Les blocs SUITE (src/regles.s), VITE (src/vite.s) et COPIES (src/copies.s) prennent la place de code d'origine que le jeu n'atteint jamais."""
 import sys
 from pathlib import Path
 
@@ -21,16 +21,16 @@ def modules():
 def test_suite_n_est_pas_du_code_d_origine_atteint(modules):
     code, donnees = at.parcourir(modules)
     assert len(code) > 14000
-    zone = range(ro.SUITE, ro.SUITE_FIN)
-    assert not [hex(a) for a in code if a in zone]
-    assert not [hex(a) for a in donnees if a in zone]
+    for zone in (range(ro.SUITE, ro.SUITE_FIN), range(ro.VITE, ro.VITE_FIN), range(ro.COPIES, ro.COPIES_FIN)):
+        assert not [hex(a) for a in code if a in zone]
+        assert not [hex(a) for a in donnees if a in zone]
     subs = modules["SUBS"]
     assert subs[0] <= ro.SUITE and ro.SUITE_FIN <= subs[0] + len(subs[1])
     assert ro.SUITE == subs[2]["ptorchx"]
 
 
 def test_regles_tiennent_et_leur_table_est_exacte(modules):
-    octets, lab = co.assembler_regles(modules)
+    octets, lab = co.assembler_bloc(modules)
     assert len(octets) <= ro.SUITE_FIN - ro.SUITE
     for i, nom in enumerate(("rg_regles", "rg_debut", "rg_entree", "rg_sauver", "rg_nouvelle", "GETMINLEFT", "KEEPTIME", "rg_continuer", "rg_niveau", "rg_temps", "rg_oubli")):
         assert octets[3 * i] == 0x4C and int.from_bytes(octets[3 * i + 1:3 * i + 3], "little") == lab[nom], nom

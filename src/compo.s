@@ -9,7 +9,7 @@
 ; Définitions attendues : decor.s (ylo, yhi, r_*, s_cr), lay.s (tables, keeptab, revtab), loci.s (x_ent), cadence.s (oric_tick), drawall.s
 ; (oda_charge). Code en RAM (auto-modifié).
 
-ME = 6                          ; personnages au plus (les suivants sont ignorés)
+ME = 8                          ; personnages au plus (les suivants sont ignorés)
 NP = 10                         ; paramètres d'un personnage
 NB = 16                         ; rectangles de décor changés (au-delà, réunis dans le dernier)
 NZ = 2 * ME + 4                 ; zones (de même)
@@ -65,7 +65,6 @@ cp_y:    .byte 0
 z_h:     .byte 0                ; bas de la zone
 al_g:    .byte 0                ; personnages du groupe
 cp_w:    .word 0
-c_tamp:  .fill 40               ; une ligne en cours de composition (indice : colonne)
 
 ; Les dessins de decor.s et lay.s vont dans le décor en RAM, ou à l'écran.
 vers_ombre:
@@ -416,7 +415,26 @@ cp_rect:
 cg_vide: clc
         rts
 
-; Les personnages de la liste mid (type 2 : lay + layrsave d'origine), puis tout ce qui a changé, à l'écran.
+; Z = 1 si l'entrée X de la liste mid est provisoire (personnage), 0 si elle reste dans le décor. Garde X. Type 2 (lay + layrsave) :
+; provisoire ; 0 (fastlay) : définitive ; 1 (lay) : définitive (bulles des fioles), sauf si l'image d'avant, de type 2 et au même endroit,
+; a gardé le fond pour elle (planche en chute, DrawFF).
+cp_prov:
+        lda POP_midTYP,x
+        and #$7F
+        cmp #1
+        bne +
+        lda POP_midX-1,x
+        cmp POP_midX,x
+        bne ++
+        lda POP_midY-1,x
+        cmp POP_midY,x
+        bne ++
+        lda POP_midTYP-1,x
+        and #$7F
++       cmp #2
++       rts
+
+; Les personnages de la liste mid, puis tout ce qui a changé, à l'écran.
 cp_ecran:
         lda #0
         sta en_n
@@ -424,9 +442,7 @@ cp_ecran:
 cp_m:   cpx POP_midX
         beq +
         bcs cp_mf
-+       lda POP_midTYP,x
-        and #$7F
-        cmp #2
++       jsr cp_prov
         bne cp_ms
         ldy en_n
         cpy #ME
@@ -443,14 +459,15 @@ cp_ms:  inx
 cp_mf:  jsr cp_zones
         jsr cp_reunir
         jsr cp_rendre
-        ldx #NP * ME - 1            ; pour l'image suivante
--       lda en_p,x
-        sta pv_p,x
-        dex
-        bpl -
-        ldx #4 * ME - 1
--       lda sp_a,x
+        ldx #2 * ME - 1             ; pour l'image suivante
+-       .for k := 0, k < NP, k += 2
+        lda en_p + k * ME,x
+        sta pv_p + k * ME,x
+        .next
+        lda sp_a,x
         sta pv_a,x
+        lda sp_a + 2 * ME,x
+        sta pv_a + 2 * ME,x
         dex
         bpl -
         lda en_n
@@ -842,7 +859,9 @@ rt_q:   lda #$FF
         lda #2
         sta ac_p,y
         dec ac_n
-rt_e:   ldx al_n
+rt_e:   lda ac_n                    ; plus personne à réunir au groupe
+        beq rt_ef
+        ldx al_n
 -       ldy ac_t-1,x
         lda ac_p,y
         cmp #1
@@ -860,7 +879,7 @@ rt_e:   ldx al_n
         bcs rt_e
 +       dex
         bne -
-        lda cp_w                    ; colonnes du groupe : depuis le groupe précédent ; le dernier va au bord de la zone
+rt_ef:  lda cp_w                    ; colonnes du groupe : depuis le groupe précédent ; le dernier va au bord de la zone
         ldx ac_n
         bne +
         lda r_b
@@ -883,48 +902,99 @@ rt_e:   ldx al_n
         bcc -
         lda cp_y
         sta C_LIG
-        lda al_g
-        cmp #1
-        bne rd_l
-        jsr cp_seul
-        jmp rt_f
-rd_l:   ldx C_LIG                   ; plusieurs personnages qui se touchent : ligne par ligne
-        lda olo,x
+        ; --- bande : les lignes suivantes du groupe, tant que le décor en RAM est d'un seul tenant. Un personnage seul va du décor à l'écran ;
+        ; sinon le premier lit le décor, le dernier écrit l'écran, et la bande passe entre eux par IMG_BUF
+ba_l:   lda C_FL
+        sec
+        sbc C_LIG
+        sta C_NB
+        lda C_LIG
+        ldx #OMB_1
+        cmp #OMB_1
+        bcc +
+        ldx #OMB_1 + OMB_2
+        cmp #OMB_1 + OMB_2
+        bcc +
+        ldx #192
++       txa
+        sec
+        sbc C_LIG
+        cmp C_NB
+        bcs +
+        sta C_NB
++       lda al_g
+        cmp #2
+        bcc ba_ok
+        lda #0                      ; l'image que IMG_BUF contenait (voie générale) est perdue
+        sta oda_ci
+        lda C_ZB
+        sec
+        sbc C_ZA
+        ldx #$FF
+-       inx
+        cmp ba_larg,x
+        beq +
+        bcs -
++       lda ba_larg,x
+        sta cp_j
+        lda ba_haut,x
+        cmp C_NB
+        bcs ba_ok
+        sta C_NB
+ba_ok:  ldx #0
+ba_p:   stx cp_i
+        txa
+        bne +
+        ldy C_LIG
+        lda olo,y
         sta C_S
-        lda ohi,x
+        lda ohi,y
         sta C_S+1
-        ldx #0
-rd_p:   stx cp_i                    ; le premier lit le décor, le dernier écrit l'écran ; entre eux, la ligne passe par le tampon
+        lda #40
+        bne ++
++       lda #<IMG_BUF               ; (indice : colonne de l'écran)
+        sec
+        sbc C_ZA
+        sta C_S
+        lda #>IMG_BUF
+        sbc #0
+        sta C_S+1
+        lda cp_j
++       sta C_PS
         inx
         cpx al_g
         bcs +
-        lda #<c_tamp
+        lda #<IMG_BUF
+        sec
+        sbc C_ZA
         sta C_D
-        lda #>c_tamp
+        lda #>IMG_BUF
+        sbc #0
         sta C_D+1
+        lda cp_j
         bne ++
-+       ldx C_LIG
-        lda ylo,x
++       ldy C_LIG
+        lda ylo,y
         sta C_D
-        lda yhi,x
+        lda yhi,y
         sta C_D+1
-+       ldx cp_i
+        lda #40
++       sta C_PD
+        ldx cp_i
         lda ac_l,x
         tax
-        jsr cp_regle
-        jsr cp_ligne
-        lda #<c_tamp
-        sta C_S
-        lda #>c_tamp
-        sta C_S+1
+        jsr cp_passe
         ldx cp_i
         inx
         cpx al_g
-        bcc rd_p
-        inc C_LIG
+        bcc ba_p
         lda C_LIG
+        clc
+        adc C_NB
+        sta C_LIG
         cmp C_FL
-        bcc rd_l
+        bcs rt_f
+        jmp ba_l
 rt_f:   jsr oric_tick
         lda ac_n                    ; groupe suivant
         beq rt_s
@@ -955,38 +1025,33 @@ rd_gen: ldy #0                      ; tous les personnages de la zone, dans l'or
 +       iny
         bne -
 
-; Lignes [C_LIG, C_FL) d'un personnage seul (ac_l), du décor à l'écran.
-cp_seul:
-        ldx ac_l
-        jsr cp_regle
--       ldy C_LIG
-        lda olo,y
-        sta C_S
-        lda ohi,y
-        sta C_S+1
-        lda ylo,y
-        sta C_D
-        lda yhi,y
-        sta C_D+1
-        jsr cp_ligne
-        ldx ac_l
-        inc C_LIG
-        lda C_LIG
-        cmp C_FL
-        bcc -
-        rts
+ba_larg: .byte 12, 20, 40           ; pas d'une ligne dans IMG_BUF (372 octets), et lignes qui y tiennent
+ba_haut: .byte 31, 18, 9
 
-; Ligne C_LIG du personnage X (réglé par cp_regle), de la ligne C_S vers la ligne C_D ; le reste des colonnes de la zone est recopié.
+; C_NB lignes du personnage X, de C_S vers C_D (pas : C_PS et C_PD) ; le reste des colonnes de la zone est recopié.
+cp_passe:
+        jsr cp_regle
+        stx C_PX
+        lda sp_lo,x
+        sta C_PL
+        lda sp_hi,x
+        sta C_PH
+        lda sp_larg,x
+        sta C_PW
+        lda sp_pre,x
+        sta C_PP
+        lda C_NB
+        sta C_N
 cp_ligne:
-        lda sp_lo,x                 ; pixels de la ligne ; la ligne suivante est une largeur plus loin
+        lda C_PL                    ; pixels de la ligne ; la ligne suivante est une largeur plus loin
         sta MIA_ADDR0
         clc
-        adc sp_larg,x
-        sta sp_lo,x
-        lda sp_hi,x
+        adc C_PW
+        sta C_PL
+        lda C_PH
         sta MIA_ADDR0+1
         bcc +
-        inc sp_hi,x
+        inc C_PH
 +       ldy C_ZA                    ; à gauche du personnage
         cpy C_A
         beq cg_deb
@@ -997,7 +1062,7 @@ cp_ligne:
         bne -
 cg_deb: lda #$40
         sta C_RET
-        lda sp_pre,x
+        lda C_PP
         beq cg_go
         ldx MIA_RW0
 cg_pr:  lda revtab,x                ; (patché : txa si l'image n'est pas retournée)
@@ -1053,7 +1118,27 @@ cg_dr:  cpy C_ZB                    ; à droite du personnage
         iny
         cpy C_ZB
         bne -
-+       rts
++       dec C_N
+        beq cg_fin
+        lda C_S
+        clc
+        adc C_PS
+        sta C_S
+        bcc +
+        inc C_S+1
+        clc
++       lda C_D
+        adc C_PD
+        sta C_D
+        bcc +
+        inc C_D+1
++       jmp cp_ligne
+cg_fin: ldx C_PX
+        lda C_PL
+        sta sp_lo,x
+        lda C_PH
+        sta sp_hi,x
+        rts
 
 ; Règle cp_ligne pour le personnage X. Garde X. Seuls changent les réglages qui diffèrent de ceux du personnage précédent.
 cg_pg:  .byte $FF                   ; page des tables, mode et sens réglés ($FF : aucun)

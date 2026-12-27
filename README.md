@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.3.0` (le jeu démarre seul et se joue : déplacements, salles, combats, sons, changement de niveau, mort et reprise).
+Version : `0.4.0` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
@@ -15,12 +15,11 @@ Version : `0.3.0` (le jeu démarre seul et se joue : déplacements, salles, comb
 | Décors des 14 niveaux, changement de salle et de niveau | fait |
 | Prince, gardes, combat, herses, planches, torches | fait |
 | Effets sonores | faits (vérifiés sur les registres du PSG, pas à l'oreille) |
-| Mort du prince : ESPACE relance le niveau | fait, sans message à l'écran |
+| Mort du prince : ESPACE relance le niveau | fait, avec message |
 | Clé USB illisible : message et nouvel essai | fait |
 | Écran titre, menu (niveau, musique, commandes) et musique du titre | fait |
 | Points de vie, messages, limite de 60 minutes, sorties de tous les niveaux | fait |
 | Musiques du jeu, scènes de la princesse | à faire |
-| Sorties particulières des niveaux 6 et 12, limite de temps | à faire |
 | Passage de la victoire (niveau 14) au programme de fin | à faire : la victoire ramène au niveau 1 |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
 
@@ -50,7 +49,7 @@ Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main
 
 **Commandes** : flèches pour se déplacer, sauter et se baisser ; ESPACE est le bouton (agir, attaquer).
 
-**Cadence** : 12 images par seconde pour la logique du jeu. Quand une image prend trop de temps, son dessin est sauté : environ 10 images affichées par seconde avec un garde, 9 en combat (mesuré sous Phosphoric sur trois scènes). Chaque image est composée hors de l'écran ; l'Oric n'a qu'un écran hires, une coupure entre deux images peut donc se voir.
+**Cadence** : 12 images par seconde pour la logique du jeu. Quand une image prend trop de temps, son dessin est sauté : environ 11 images affichées par seconde avec un garde, 10 en combat (mesuré sous Phosphoric sur trois scènes). Chaque image est composée hors de l'écran ; l'Oric n'a qu'un écran hires, une coupure entre deux images peut donc se voir.
 
 ## Organisation
 

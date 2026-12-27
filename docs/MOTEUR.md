@@ -611,3 +611,19 @@ de l'Apple II). `regles.s` occupe 1,2 Ko de SUBS (`SUITE`) ; `tests/test_place.p
   n'étaient pas dessinés. `images_oric.py` parcourt maintenant tous les états que chaque case peut prendre. Le plus gros fichier passe à 6 806 octets, d'où `X_SALLE` en `$8200` et `X_GARDE` en `$9D00`.
 - **Porte et herse** : la diffusion d'erreur rendait différemment un même motif selon l'image qui le porte. Ces 12 images sont réduites au seuil, octet par octet.
 - Restent 3 scènes, (10, 8), (13, 1) et (14, 3) : l'écart y existe aussi avec les images d'origine, il vient donc du jeu lui-même (6 cellules de plus sur l'Oric dans la deuxième).
+
+### E15-4 : composition et logique allégées (US-020), traînée des planches
+
+Mesures en combat (niveau 2, salle 4), cinq images de suite : 102 000 à 109 000 cycles avant, 93 000 à 100 000 après ; budget 83 332. Images affichées par seconde sous Phosphoric :
+garde 10,3 -> 10,9, combat 9,6 -> 10,2, départ du niveau 1 10,4 -> 10,8. La cible de 12 n'est donc pas atteinte.
+
+- **Composition** (`compo.s`, `cp_passe`) : un personnage est réglé une fois par bande de lignes, et non plus à chaque ligne. Quand plusieurs se touchent, la bande passe de l'un à
+  l'autre par `IMG_BUF` (9, 18 ou 31 lignes selon la largeur) ; une bande s'arrête aux lignes 113 et 156, où le décor en RAM change de zone.
+- **Logique** (`src/vite.s`) : `CALCBLUE` lit une table, `RDBLOCK1` évite les appels pour une case de la salle, `FAST` ne lit que les cases dont un tampon de redessin est marqué.
+  `src/copies.s` déroule les copies de personnages (`LOADKID` et les sept autres). `DETOURS` (`relocate_oric.py`) y mène depuis le code d'origine, dont ils occupent des parties jamais atteintes.
+- `tests/test_vite.py` joue neuf scènes avec et sans ces remplacements : mêmes listes de dessin, mêmes personnages, mêmes tampons à chaque image.
+- La boucle qui dessine les octets d'un personnage coûte environ 31 000 cycles par image de combat, à peu près 55 par octet : c'est désormais le premier poste.
+
+**Traînée des planches**, introduite par E15-2 : une planche en chute laissait sa trace à l'écran. `DrawFF` pose quatre images, dont une de type 1 (`lay` sans sauvegarde) que l'Oric croyait définitive.
+Elle est provisoire si l'image d'avant, de type 2, est au même endroit ; les bulles des fioles, de type 1 aussi, restent dans le décor. `ME` passe de 6 à 8 (garde, épées et planche ensemble).
+`tests/test_chute.py` compare la planche au calcul en Python. La scène (3, 2) du balayage différait pour cette raison, et (13, 1) en partie : la liste de E15-3 l'avait omise. Restent 3 scènes sur 84.
