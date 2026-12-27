@@ -17,6 +17,7 @@ import construire as co  # noqa: E402
 import fin_oric as fo  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
+import scenes_oric as sc  # noqa: E402
 import titre_oric as to  # noqa: E402
 
 BIN2TAP = os.environ.get("BIN2TAP", str(Path.home() / "Projets/Phosphoric/bin2tap"))
@@ -39,8 +40,9 @@ def enregistrements(segments, lancement):
     return bytes(out)
 
 
-def fabriquer(niveau=1, salle=0):
-    """Écrit POP.TAP dans build/boot/, POP/MENU.BIN et POP/BOOT.BIN dans la clé ; rend (tap, cle)."""
+def fichiers(niveau=1, salle=0):
+    """Tous les fichiers de la clé : 14 niveaux, écran titre (MENU.BIN), jeu (BOOT.BIN), épilogue
+    et scènes ; rend (clé, chargeur assemblé)."""
     modules = ro.construire()
     libs, programme, lab = co.assembler_jeu(modules, Path(tempfile.mkdtemp(prefix="boot-")), niveau)
     segments = [("zero", 0x0400, 0x0100), ("zero", 0x0600, 0xA000 - 0x0600),
@@ -53,11 +55,18 @@ def fabriquer(niveau=1, salle=0):
         cle = co.cle_salles(n, range(1, 25))       # la clé : POP/NNSS.BIN, images des personnages
     (cle / "POP").mkdir(parents=True, exist_ok=True)
     (cle / "POP/BOOT.BIN").write_bytes(enregistrements(segments, lab["debut"]))
-    SORTIE.mkdir(parents=True, exist_ok=True)
     chargeur, lab_c = ph.assembler(RACINE / "src/boot.s", ["FIN=0"])
     titre, _ = to.segments(niveau, lab_c)
     (cle / "POP/MENU.BIN").write_bytes(enregistrements([("zero", 0x0400, 0x0100), *titre], 0x0600))
-    fo.fichiers(cle)                               # épilogue, lancé par la victoire
+    fo.fichiers(cle)                               # épilogue, et scènes de la princesse
+    sc.fichiers(cle)
+    return cle, chargeur
+
+
+def fabriquer(niveau=1, salle=0):
+    """Écrit POP.TAP dans build/boot/, et tous les fichiers de la clé ; rend (tap, cle)."""
+    cle, chargeur = fichiers(niveau, salle)
+    SORTIE.mkdir(parents=True, exist_ok=True)
     tap = SORTIE / "POP.TAP"
     subprocess.run([BIN2TAP, str(chargeur), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "POP"],
                    check=True, stdout=subprocess.DEVNULL)

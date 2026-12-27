@@ -638,3 +638,22 @@ L'original déclare la victoire dans `PrepCut` : niveau 14, entrée dans la sall
 - `make boot` et `make run_oric` mettent ces fichiers sur la clé ; `make run_fin` joue toujours l'épilogue seul.
 - La scène de la chambre et le texte d'épilogue de l'original ne sont pas repris ; l'épilogue n'a pas de musique.
 - `tests/test_fin.py` joue toute la chaîne ; l'entrée dans la salle 5 y est forcée en mémoire, le niveau 14 n'est pas parcouru.
+
+### E15-6 : scènes de la princesse (US-017)
+
+L'original joue une scène dans la chambre de la princesse avant les niveaux 2, 4, 6, 8, 9 et 12, quand le temps est écoulé et à la victoire (`PLAYCUT`, module SUBS). Sur l'Oric, chacune est un
+programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur lancement.
+
+- **Relevé** (`tools/scenes_oric.py`) : `PLAYCUT` d'origine est exécuté dans l'émulateur, sans dessin ; ses listes sont lues image par image, puis composées en Python avec les tables d'images
+  d'origine (`IMG.CHTAB6.B` occupe la place du décor pendant les scènes). Flammes, étoiles et sable sont ajoutés à chaque image, avec un tirage au sort fixe.
+- **Décor** : le fichier de la chambre n'est pas dans les sources publiées (il était lu sur la disquette). Il est refait à partir de deux dessins préparatoires de `04 Support/DRAZ/SS` : `PAC.ROOM2`
+  (fenêtre, coussins) et `PAC.HG` (la chambre sans personnage). Rien ne prouve qu'il soit identique au pixel près à celui du jeu publié.
+- **Fichiers** : `POP/SCSS.BIN` (10 à 17 Ko) et `POP/99SS.BIN` (le chargeur), SS = 10 x scène + état du sablier. L'original choisit le sablier selon le temps restant (cinq états) : un fichier par état.
+  Ils sont gardés dans `build/scenes` tant que leurs sources ne changent pas.
+- **Lecteur** (`src/scene.s`) : rectangles modifiés seulement, rythme donné par T1. ESPACE ou RETURN passe la scène.
+- **Aller et retour** : le jeu laisse le niveau dans `CHOIX`, et les points de vie et le temps au bas de la pile (`SUITE_GARDER`) ; la scène fait relire `BOOT.BIN`, qui reprend là (`SUITE_RENDRE`).
+  Temps écoulé : scène 6, puis écran titre. Victoire : scène 7, puis épilogue.
+- **Durées** : celles de l'original quand le son est coupé ; là où il attend la fin d'un air (scènes 6 et 7), l'image reste 2,5 secondes. La vitesse vient de la variable SPEED d'origine, elle n'a pas été
+  comparée à un Apple II.
+- Non repris : la scène d'ouverture (scène 0, le vizir), que l'original joue avec les titres.
+- Tests : `tests/test_scenes.py` (tables, choix de la scène, aller et retour, temps écoulé), `tests/test_fin.py` (victoire).

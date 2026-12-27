@@ -27,7 +27,7 @@ VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # programme principal (src/main.s) : page 2, assemblé à part des bibliothèques (248 octets au plus)
 NIVEAU = 0xEE88        # changement de niveau (src/main.s) : $EE88-$F067
-ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son.s) : +9 niveau relancé, +12 nouvelle partie, +15 victoire
+ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son.s) : +9 niveau relancé, +12 nouvelle partie, +15 victoire, +18 temps écoulé
 # décor sans personnages, 192 lignes de 40 octets en trois zones (src/compo.s) : OMBRE1 suit les données d'origine, jusqu'à l'écran
 OMBRE2, OMBRE2_LIGNES = NIVEAU - 43 * 40, 43
 OMBRE3 = 0xFA30        # après AUTO : 36 lignes, jusqu'à $FFCF
@@ -37,7 +37,7 @@ CHOIX = 0x02FA         # niveau choisi au menu (src/titre.s), suivi de son compl
 # tests/test_place.py le vérifie) ; en tête, sa table de sauts
 SUITE, SUITE_FIN = 0x31F0, 0x3758
 ENTREES_SUITE = ("SUITE_REGLES", "SUITE_DEBUT", "SUITE_ENTREE", "SUITE_SAUVER", "SUITE_NOUVELLE", "GETMINLEFT", "KEEPTIME", "CONTINUEMSG", "PRINTLEVEL", "TIMELEFTMSG",
-                 "SUITE_OUBLI")
+                 "SUITE_OUBLI", "SUITE_GARDER", "SUITE_RENDRE")
 # remplacements rapides de routines d'origine (src/vite.s), à la place du dessin de l'Apple II dans GRAFIX (DRAWALL et la suite)
 VITE, VITE_FIN = 0x0826, 0x0A62
 ENTREES_VITE = (("GRAFIX", "calcblue"), ("CTRLSUBS", "RDBLOCK1"), ("FRAMEADV", "FAST"))      # calcblue : dans la table de sauts de GRAFIX
@@ -126,8 +126,8 @@ def carte():
 
 
 # sorties d'origine de TOPCTRL (étiquette -> entrée du bloc NIVEAU) : elles finissaient dans la MainLoop de l'Apple II, avec ses
-# écrans et ses fichiers ; sur l'Oric, elles reviennent à la boucle du jeu. Mort + bouton : niveau relancé ; fin de partie : niveau 1 ; victoire : épilogue.
-SORTIES = {"RESTART": 0, "START": 3, "GOATTRACT": 3, "YouLose": 3, "YouWin": 6}
+# écrans et ses fichiers ; sur l'Oric, elles reviennent à la boucle du jeu. Mort + bouton : niveau relancé ; fin de partie : niveau 1 ; victoire et temps écoulé : scènes.
+SORTIES = {"RESTART": 0, "START": 3, "GOATTRACT": 3, "YouLose": 9, "YouWin": 6}
 # commutateurs de l'Apple II écrits par le code d'origine : en $C0xx se trouvent ici les bibliothèques de l'Oric
 COMMUTATEURS = r"(?:ALTZPon|ALTZPoff|RAMWRTaux|RAMWRTmain|RAMRDaux|RAMRDmain|ADSTOREon|ADSTOREoff|\$c0[0-9a-f]{2})"
 

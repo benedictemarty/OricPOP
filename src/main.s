@@ -26,14 +26,56 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "frame.s"
-; Victoire (YouWin) : l'épilogue est un autre programme. Le jeu a recouvert le chargeur de POP.TAP : il en relit une copie, le fichier
-; POP/9900.BIN (src/boot.s avec FIN=1), qui lit POP/FINI.BIN et le lance.
-rn_fin:
+; Scènes de la princesse et épilogue : ce sont d'autres programmes (tools/scenes_oric.py, tools/fin_oric.py). Le jeu a recouvert le chargeur
+; de POP.TAP : il en relit une copie, le fichier POP/99SS.BIN (src/boot.s), qui lit POP/SCSS.BIN et le lance. SS = 10 x scène + état du
+; sablier (3 à 7, getglass d'origine). Victoire (YouWin) : scène 7, puis l'épilogue ; temps écoulé (YouLose) : scène 6, puis l'écran titre.
         .if RUN
+; Niveau suivant (LoadNext1 d'origine) : une scène avant les niveaux 2, 4, 6, 8, 9 et 12. Elle fait relire le jeu (BOOT.BIN), qui reprend au
+; niveau laissé dans CHOIX, avec les points de vie et le temps laissés au bas de la pile (SUITE_GARDER).
+rn_scenes:
+        ldx POP_NextLevel
+        cpx POP_level
+        beq rn_sans                ; mort : le niveau recommence
+        cpx #15
+        bcs rn_sans
+        lda rn_cuts,x
+        beq rn_sans
+        pha
+        txa
+        sta CHOIX
+        eor #$5A
+        sta CHOIX+1
+        jsr SUITE_GARDER
+        jsr SUITE + 15             ; GETMINLEFT
+        pla
+        ldx POP_MinLeft            ; état du sablier (BCD, comme getglass)
+        cpx #$41
+        bcs rn_verre
+        adc #1                     ; (retenue à 0)
+        cpx #$21
+        bcs rn_verre
+        adc #1
+        cpx #$11
+        bcs rn_verre
+        adc #1
+        cpx #6
+        bcs rn_verre
+        adc #1
+rn_verre:
+        jmp rn_prog
+rn_sans: jmp rn_choisi
+rn_cuts: .byte 0, 0, 13, 0, 23, 0, 33, 0, 83, 43, 0, 0, 53, 0, 0
+
+rn_perdu: lda #60
+        bne rn_prog
+rn_fin: lda #70
+rn_prog:
+        pha
         jsr snd_coupe
+        pla
+        tax
         lda #99
-        ldx #0
-        jsr nom_salle              ; A = 99, X = 0 : "1:/POP/9900.BIN"
+        jsr nom_salle              ; "1:/POP/99SS.BIN"
         lda #>X_TMP
         jsr x_sur
         lda #<CHARGEUR
@@ -44,7 +86,8 @@ rn_fin:
         jmp CHARGEUR + 3           ; `relire`
 CHARGEUR = $0500
         .else
-        jmp rn_fin
+rn_fin: jmp rn_fin
+rn_perdu = rn_fin
         .endif
 fin_bibliotheques:
         .cerror * > IMG_BUF, "bibliothèques trop longues : elles recouvrent le tampon d'image"
@@ -79,6 +122,7 @@ rn_partie:
         jmp rn_choisi
 rn_relance:
         jsr SUITE_SAUVER              ; points de vie, temps (src/regles.s)
+        jmp rn_scenes              ; une scène avant ce niveau ?
 rn_choisi:
         jsr rn_niveau
         jmp HARNAIS                ; jmp redebut
@@ -124,6 +168,7 @@ debut:  sei
         cmp CHOIX+1
         bne redebut
         sta CHOIX                 ; (ne sert qu'une fois)
+        jsr SUITE_RENDRE          ; au retour d'une scène : points de vie et temps
         cpx #LEVELNO
         beq redebut
         stx POP_NextLevel

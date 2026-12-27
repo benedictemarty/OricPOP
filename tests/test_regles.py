@@ -123,7 +123,7 @@ def test_mort_les_points_de_vie_gagnes_dans_le_niveau_sont_perdus(jouer, modules
     assert 5000 <= p.temps() < 5010
 
 
-def test_temps_ecoule_nouvelle_partie_au_niveau_1(jouer):
+def test_temps_ecoule(jouer):
     p = jouer(2)
     p.image(25)                                       # l'annonce du niveau est passée
     p.temps(59 * 725 + 100)                           # dernière minute : les secondes défilent
@@ -135,6 +135,4 @@ def test_temps_ecoule_nouvelle_partie_au_niveau_1(jouer):
     secondes = sorted(int(v.split()[0]) for v in vus if v.endswith("SECONDES"))
     assert len(secondes) >= 3 and secondes[-1] <= 60 and secondes == list(range(secondes[0], secondes[-1] + 1))
     p.temps(60 * 725 + 4)
-    _jeu_jusqu_a(p.e, p.lab["rn_partie"])
-    p.image(2)
-    assert p["level"] == 1 and p.temps() < 10 and p["MaxKidStr"] == 3
+    _jeu_jusqu_a(p.e, p.lab["rn_perdu"])              # la suite : tests/test_scenes.py

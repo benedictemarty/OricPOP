@@ -15,6 +15,8 @@
         jmp rg_niveau
         jmp rg_temps
         jmp rg_oubli               ; SUITE_OUBLI : l'écran vient d'être effacé, ligne d'état à refaire
+        jmp rg_garder              ; SUITE_GARDER : avant une scène, qui fait relire le jeu entier
+        jmp rg_rendre              ; SUITE_RENDRE : au retour. Garde X
 
         .include "temps_orig.s"
 
@@ -35,6 +37,36 @@ rg_nouvelle:
         lda #1
         sta POP_NextLevel
         rts
+
+; Bas de la pile : la seule RAM que ni le chargeur, ni une scène, ni BOOT.BIN n'écrivent. GARDE : deux marques liées à CHOIX, puis rg_s.
+GARDE = $0100
+rg_garder:
+        ldy #RG_NB-1
+-       lda rg_s,y
+        sta GARDE+2,y
+        dey
+        bpl -
+        lda CHOIX+1
+        eor #$A5
+        sta GARDE
+        eor #$FF
+        sta GARDE+1
+        rts
+rg_rendre:
+        lda CHOIX+1
+        eor #$A5
+        cmp GARDE
+        bne +
+        eor #$FF
+        cmp GARDE+1
+        bne +
+        sta GARDE                  ; (ne sert qu'une fois)
+        ldy #RG_NB-1
+-       lda GARDE+2,y
+        sta rg_s,y
+        dey
+        bpl -
++       rts
 
 ; LoadNextLevel d'origine : au niveau suivant, le maximum de points de vie est gardé ; après une mort, on repart avec celui du début
 ; (ou celui du passage de la première herse du niveau 3, milestone).
@@ -138,7 +170,7 @@ rr_arr: jsr POP_SHOWTIME
         lda POP_MinLeft
         ora POP_SecLeft
         bne rg_etat
-        jmp NIVEAU + 12            ; temps écoulé (YouLose) : rn_partie
+        jmp NIVEAU + 18            ; temps écoulé (YouLose) : rn_perdu
 
 ; --- ligne d'état : lignes 192 à 198 de l'écran, sous l'image (à l'original : sur l'image) -----------------------------------------
 LIG = $A000 + 192 * 40

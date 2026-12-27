@@ -95,7 +95,7 @@ class Emu:
 
 NOMS_BIBLIOTHEQUES = ("cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "lay",
                       "oda_core", "oda_pe", "oda_fg", "cp_zones", "cp_rendre", "cp_ligne", "oric_drawall", "oric_frame", "oric_redessin", "oric_input",
-                      "oric_input_map", "kb_mat", "gset", "charger_visible", "charger_persos", "nom_salle", "L_PTR", "rn_niveau", "rn_relance", "rn_partie", "rn_fin", "rn_choisi",
+                      "oric_input_map", "kb_mat", "gset", "charger_visible", "charger_persos", "nom_salle", "L_PTR", "rn_niveau", "rn_relance", "rn_partie", "rn_fin", "rn_perdu", "rn_prog", "rn_choisi",
                       "tb_bg", "tb_gs")
 
 
