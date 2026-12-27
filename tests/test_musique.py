@@ -1,5 +1,6 @@
 """E15-7 : airs du jeu (src/musique.s) et des scènes (tools/musique_oric.py, src/scene.s)."""
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -163,3 +164,49 @@ def test_tonnerre_et_eclairs_quand_le_sablier_apparait():
     bruit = [(m, r[6], r[8]) for m, r in sorted(lue.items()) if 8 in r]
     assert bruit[0] == (t, 3, 15) and bruit[-1][2] == 0 and 150 < bruit[-1][0] - t < 220
     assert len({m for m, *_ in bruit}) == len(mu.TONNERRE)
+
+
+@pytest.mark.parametrize("numero", [13, 57, 60, 70, 90, 91, 92, 93])
+def test_musique_entiere_jouee_par_le_lecteur(jeu, numero):
+    """La routine de src/scene.s, appelée centième après centième sur la table du fichier de la clé : chaque écriture de la partition arrive
+    dans le PSG à son instant, long silence ou non."""
+    e, _, _ = jeu
+    ts.bo.fichiers()
+    code, lab = sc.lecteur(numero, "BOOT")[1:]
+    table = ts._scene(numero)[0]
+    debut = int.from_bytes(table[2:4], "little")
+    partition = table[debut - sc.TABLE:]
+    attendu = jouer_partition(partition)
+    d = Path(tempfile.mkdtemp(prefix="mus-"))
+    # au bout de chaque note de la partition, un arrêt : boucle en $0140 qui appelle la routine Y:X fois
+    boucle = bytes([0x20, lab["musique"] & 255, lab["musique"] >> 8, 0xC6, 0xF0, 0xD0, 0xF9, 0xC6, 0xF1, 0xD0, 0xF5, 0x4C, 0x4B, 0x01])
+    for nom, adr, octets in (("code", 0x600, code), ("part", debut, partition), ("boucle", 0x140, boucle),
+                             ("var", lab["mus"], debut.to_bytes(2, "little") + partition[:1])):
+        (d / nom).write_bytes(octets)
+        e.cmd(f"load-mem {d / nom} {adr:X}")
+    for r in (6, 8, 9, 10):
+        appeler_ay(e, lab["ay_w"], r, 0)
+    etat, avant = {6: 0, 8: 0, 9: 0, 10: 0}, -1
+    for instant, regs in sorted(attendu.items()):
+        n = instant - avant
+        e.cmd(f"write F0 {n & 255:X}")
+        e.cmd(f"write F1 {(n >> 8) + 1:X}")
+        e.cmd("set SP FF")
+        e.cmd("set PC 140")
+        ts.jusqu_a(e, 0x14B)
+        etat.update(regs)
+        vu = psg(e)
+        assert {r: vu[r] for r in etat} == etat, (numero, instant)
+        avant = instant
+    assert vu[8] == vu[9] == vu[10] == 0
+
+
+def appeler_ay(e, ay_w, registre, valeur):
+    e.cmd("write 14B 4C 4B 01")
+    e.cmd("write 1FE 4A")
+    e.cmd("write 1FF 1")
+    e.cmd("set SP FD")
+    e.cmd(f"set X {registre:X}")
+    e.cmd(f"set A {valeur:X}")
+    e.cmd(f"set PC {ay_w:X}")
+    ts.jusqu_a(e, 0x14B)

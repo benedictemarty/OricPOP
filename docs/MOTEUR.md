@@ -685,3 +685,5 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
 - **Tonnerre et éclairs** : quand le vizir fait apparaître le sablier, cinq éclairs blancs (`lightning` = 5 dans l'original) et un coup de tonnerre. Un éclair est un attribut « papier blanc » dans la première case de
   chaque ligne : 192 octets suffisent à blanchir l'écran. Le tonnerre est un bruit de la voie A qui roule environ 2 secondes ; son original n'est pas dans les sources, il est refait d'après la description d'un joueur. Il se tait avec
   « MUSIQUE : NON ».
+- **Correctif 0.7.2** : le lecteur de `scene.s` lisait mal une attente sans écriture (silence de plus de 2,55 secondes) ; la suite de la musique était perdue, tonnerre compris, dans la scène du vizir et dans celle de la
+  victoire. `test_musique_entiere_jouee_par_le_lecteur` exécute désormais la partition complète de huit écrans et compare chaque registre.

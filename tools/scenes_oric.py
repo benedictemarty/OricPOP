@@ -351,15 +351,21 @@ def texte(n):
     return [(200, bytes(out))] * 10, mu.partition([(20, mu.OUVERTURE[3 + n])])
 
 
-def programme(numero, images, musique, suivant):
-    """(POP/99SS.BIN : le chargeur, POP/SCSS.BIN : la scène)."""
-    import boot_oric as bo
+def lecteur(numero, suivant):
+    """(chargeur, src/scene.s assemblé, ses étiquettes)."""
     binaire, lab = ph.assembler(RACINE / "src/boot.s", ["FIN=1"])
     chargeur = Path(binaire).read_bytes()[:0x100].replace(b"FINI", b"SC%02d" % numero)
     passe = "BOOT" if numero in (90, 91, 92) else suivant
     d = Path(tempfile.mkdtemp(prefix="scene-"))
     (d / "scene.inc").write_text(f'TABLE = {TABLE}\nMUET = {ro.MUET}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}{passe}"\n .endm\n')
-    code = Path(ph.assembler(RACINE / "src/scene.s", [], include=d)[0]).read_bytes()
+    code, etiquettes = ph.assembler(RACINE / "src/scene.s", [], include=d)
+    return chargeur, Path(code).read_bytes(), etiquettes
+
+
+def programme(numero, images, musique, suivant):
+    """(POP/99SS.BIN : le chargeur, POP/SCSS.BIN : la scène)."""
+    import boot_oric as bo
+    chargeur, code, _ = lecteur(numero, suivant)
     tab, depart = table(images, musique)
     depart += bytes([0x40]) * (8000 - len(depart))     # lignes 192 à 199 d'une scène : noir (la ligne d'état du jeu)
     return chargeur, bo.enregistrements([(0x0600, code), (TABLE, tab), (0xA000, depart)], 0x0600)

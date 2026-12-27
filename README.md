@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.7.1` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, airs, épilogue).
+Version : `0.7.2` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, airs, épilogue).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 

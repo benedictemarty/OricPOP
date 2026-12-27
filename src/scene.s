@@ -159,6 +159,7 @@ musique: lda m_n
         jsr m_oct
         jsr m_oct
         sta larg
+        tax                     ; (Z : l'octet lu, pas le pointeur) aucune écriture : simple attente, dans un long silence
         beq m_suite
 -       jsr m_oct
         tax
