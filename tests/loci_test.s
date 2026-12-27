@@ -33,3 +33,4 @@ erreur: jmp erreur
 
         .include "../src/decor.s"
         .include "../src/loci.s"
+        .include "../src/chargesalle.s"

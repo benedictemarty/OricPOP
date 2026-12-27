@@ -20,6 +20,37 @@ def test_enregistrements_du_chargeur():
     assert len(b) == 6 + 20000 + 2 * 6 + 6
 
 
+def test_boot_bin_absent_message_puis_demarrage():
+    """BOOT.BIN manque : le chargeur affiche son message en rouge et recommence ; le fichier revenu, le jeu démarre (mode HIRES)."""
+    tap, cle = bo.fabriquer(1)
+    fichier, cache = cle / "POP/BOOT.BIN", cle / "POP/BOOT.ABS"
+    fichier.rename(cache)
+    e = bo.ph.Emu(cle, extra=["--tape", str(tap), "--fast-load"])
+
+    def lire(adr, n):
+        return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
+
+    def attendre(condition):
+        for _ in range(40):
+            e.cmd("continue")
+            time.sleep(0.3)
+            e.p.stdin.write("pause\n")
+            e.p.stdin.flush()
+            e.attendre("EVT stopped")
+            if condition():
+                return True
+        return False
+    try:
+        assert attendre(lambda: lire(0xBB80 + 12 * 40, 22) == b"\x01CLE USB ILLISIBLE : N")
+        assert lire(0xBFDF, 1) != bytes((30,))
+        cache.rename(fichier)
+        assert attendre(lambda: lire(0xBFDF, 1) == bytes((30,)) and lire(0xC000, 1) == b"\x4C")
+    finally:
+        if cache.exists():
+            cache.rename(fichier)
+        e.p.terminate()
+
+
 def test_le_jeu_demarre_seul_depuis_le_tap(tmp_path):
     from PIL import Image, ImageChops
     tap, cle = bo.fabriquer(1)

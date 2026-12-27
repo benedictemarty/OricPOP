@@ -475,3 +475,16 @@ Après la mort, `ctrlplayer` d'origine attend le bouton puis saute à `RESTART`.
 - `make boot` met les 14 niveaux sur la clé (avant : le niveau de départ seulement, donc rien pour les niveaux suivants).
 - Limites : pas de message « Press button to continue » ; la victoire et le temps écoulé reviennent au niveau 1 sans scène ; la force revient à 3 points.
 - Tests : `test_mort_puis_bouton_relance_le_niveau`, `test_fin_de_partie_revient_au_niveau_1`, `test_aucune_ecriture_dans_les_commutateurs_de_l_apple`.
+
+### E13-2 : erreurs de lecture de la LOCI (US-009)
+
+Une lecture ratée était ignorée : le décor était dessiné avec les images de la salle précédente, ou le niveau relancé avec des données abîmées ; le chargeur, lui, se bloquait sans rien dire.
+
+- **Jeu** : `charger_sur` (`src/changesalle.s`) lit les fichiers de salle et de niveau. En cas d'erreur, il affiche « CLE USB? » (`src/erreur.s`) dans la bande noire du bas
+  (lignes 192 à 198), attend un tiers de seconde et recommence, sans limite. Le redessin complet qui suit efface le message. C'est une image de 56 octets : le jeu n'a plus de jeu de caractères
+  (les images de la salle occupent `$9800-$9FFF`).
+- **Chargeur** : `boot.s` écrit au départ « CLE USB ILLISIBLE : NOUVEL ESSAI... » en encre noire, invisible ; une erreur le passe en rouge, puis tout recommence. L'initialisation est en `$0600`,
+  exécutée avant d'être recouverte ; le reste doit tenir en `$0500-$05FF` (`.cerror`).
+- **Place** : `charger_salle` et les listes `.LST`, qui ne servaient qu'aux essais, sont dans `src/chargesalle.s`. Il reste 12 octets dans les bibliothèques et 15 dans le bloc `NIVEAU`.
+- Limites : une image de personnage illisible n'est pas dessinée et sera relue à l'image suivante, sans message ; un fichier tronqué n'est pas détecté.
+- Tests : `test_fichier_illisible_message_puis_reprise` (salle et niveau), `test_boot_bin_absent_message_puis_demarrage` : fichier retiré de la clé puis remis.

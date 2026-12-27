@@ -33,7 +33,7 @@ def taille_hal(tmp):
     noms = set(re.findall(r"POP_\w+", (RACINE / "src/drawall.s").read_text()))
     noms |= set(re.findall(r"POP_\w+", (RACINE / "src/peel.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/frame.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/entree.s").read_text())) | set(re.findall(r"POP_\w+", (RACINE / "src/input_orig.s").read_text()))
     defs = "".join(f"{n} = $1000\n" for n in sorted(noms)) + f"ROOM_IMG = ${ro.ROOM_IMG:04x}\nPEEL_FIN = $A000\nPREV_BASE = $9F50\n"
-    src.write_text(f'.cpu "6502"\n{defs}LIRE_TOUCHES = oric_input\n* = ${ro.HAL:04x}\n{inc}\n')
+    src.write_text(f'.cpu "6502"\n{defs}LIRE_TOUCHES = oric_input\nmsg_cle = $1000\n* = ${ro.HAL:04x}\n{inc}\n')
     sortie = tmp / "hal_all.bin"
     r = subprocess.run(["64tass", "-q", "-Wno-portable", "-C", "-a", "--nostart", "-o", str(sortie), str(src)],
                        capture_output=True, text=True)

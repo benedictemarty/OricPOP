@@ -14,18 +14,16 @@ OP_OPEN      = $14
 OP_CLOSE     = $15
 OP_READ_XRAM = $17
 O_RDONLY     = $01
-ptr   = $F0             ; destination courante
-cnt   = $F2             ; octets restants
-val   = $F4             ; valeur de remplissage
-typ   = $F5
+typ   = $F0             ; en-tête de l'enregistrement, dans l'ordre du fichier : type,
+ptr   = $F1             ; destination courante,
+cnt   = $F3             ; octets restants,
+val   = $F5             ; valeur de remplissage
+MESSAGE = $BB80 + 12 * 40   ; ligne 12 de l'écran de texte
 
         * = $0500
-debut:  sei
-        cld
-        ldx #$FF
+debut:  jmp init                ; (au-delà de $0600 : exécuté une seule fois, avant d'être recouvert par le jeu)
+relire: ldx #$FF
         txs
-        lda #$80                ; overlay Microdisc : RAM en $C000-$FFEF
-        sta $0314
         ldx #nom_fin-nom-1      ; la pile de la LOCI reçoit le nom à l'envers
 -       lda nom,x
         sta MIA_XSTACK
@@ -36,25 +34,16 @@ debut:  sei
         lda #OP_OPEN
         jsr op
         cpx #$FF
-        bne +
-        jmp erreur
-+       sta fd
+        beq erreur
+        sta fd
 boucle: lda #6                  ; en-tête de l'enregistrement
         ldx #0
         jsr lire
-        jsr debut_xram
-        lda MIA_RW0
-        sta typ
-        lda MIA_RW0
-        sta ptr
-        lda MIA_RW0
-        sta ptr+1
-        lda MIA_RW0
-        sta cnt
-        lda MIA_RW0
-        sta cnt+1
-        lda MIA_RW0
-        sta val
+-       lda MIA_RW0
+        sta typ,x
+        inx
+        cpx #6
+        bne -
         lda typ
         cmp #2
         beq lance
@@ -63,7 +52,6 @@ boucle: lda #6                  ; en-tête de l'enregistrement
         lda cnt                 ; données : lire dans la XRAM, puis copier
         ldx cnt+1
         jsr lire
-        jsr debut_xram
         ldx cnt+1
         beq reste
 page:   ldy #0
@@ -98,37 +86,43 @@ rest2:  lda val
         sta (ptr),y
         iny
         jmp -
-lance:  lda fd
+lance:  jsr fermer
+        jmp (ptr)
+
+illisible:
+        jsr fermer
+erreur: lda #1                  ; le message, écrit en noir par init, passe en rouge ; on recommence tout après une demi-seconde environ
+        sta MESSAGE
+        ldx #0
+        ldy #0
+-       inx
+        bne -
+        iny
+        bne -
+        jmp relire
+
+fermer: lda fd
         sta MIA_A
         lda #OP_CLOSE
-        jsr op
-        jmp (ptr)
-erreur: jmp erreur
+        bne op                  ; (toujours)
 
-; Lit A + 256*X octets de la clé vers la XRAM, à partir de $0000.
-lire:   pha
-        txa
-        pha
-        lda #0
-        sta MIA_XSTACK
-        sta MIA_XSTACK
-        pla
-        sta MIA_XSTACK
-        pla
+; Lit A + 256*X octets de la clé vers la XRAM, à partir de $0000, et prépare leur lecture par RW0. Rend X = 0.
+lire:   ldy #0
+        sty MIA_XSTACK
+        sty MIA_XSTACK
+        stx MIA_XSTACK
         sta MIA_XSTACK
         lda fd
         sta MIA_A
         lda #OP_READ_XRAM
         jsr op
         cpx #$FF
-        beq erreur
-        rts
-debut_xram:
-        lda #1
-        sta MIA_STEP0
-        lda #0
-        sta MIA_ADDR0
-        sta MIA_ADDR0+1
+        beq illisible
+        ldx #1
+        stx MIA_STEP0
+        dex
+        stx MIA_ADDR0
+        stx MIA_ADDR0+1
         rts
 op:     sta MIA_OP
         jmp MIA_SPIN            ; retour : A, X
@@ -139,3 +133,20 @@ nom:    .if FIN
         .text "1:/POP/BOOT.BIN"
         .endif
 nom_fin:
+        .cerror * > $0600, "chargeur trop long : il serait recouvert par le jeu"
+
+        * = $0600
+init:   sei
+        cld
+        lda #$80                ; overlay Microdisc : RAM en $C000-$FFEF
+        sta $0314
+        ldx #0
+-       lda texte,x
+        sta MESSAGE,x
+        inx
+        cpx #40
+        bne -
+        jmp relire
+texte:  .byte 0                 ; encre noire : invisible tant que tout va bien
+        .text "CLE USB ILLISIBLE : NOUVEL ESSAI..."
+        .fill 4, $20

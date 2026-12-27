@@ -493,6 +493,52 @@ def test_mort_puis_bouton_relance_le_niveau(modules):
         e.p.terminate()
 
 
+def _message(e):
+    """Vrai si « CLE USB? » (src/erreur.s) est à l'écran."""
+    octets = bytes(int(v, 16) for v in re.findall(r"\$([0-9A-F]{2})\b", (ROOT / "src/erreur.s").read_text().split("msg_cle:")[1]))
+    assert len(octets) == 56
+    pos = 0xA000 + 192 * 40 + 16
+    return b"".join(lire(e, pos + 40 * y, 8) for y in range(7)) == octets
+
+
+@pytest.mark.parametrize("cas", ["salle", "niveau"])
+def test_fichier_illisible_message_puis_reprise(modules, cas):
+    """Le fichier de la salle (ou du niveau) suivant manque sur la clé : le jeu affiche « CLE USB? » et recommence la lecture ; le fichier
+    revenu, il reprend avec les bonnes données et le message disparaît. (Avant : décor de la salle précédente, ou niveau abîmé.)"""
+    data = room.Data()
+    s = lambda n: symbole(modules, n)     # noqa: E731
+    cle_salles(2, range(1, 25))
+    brut = (popdata.LEVELS_DIR / "LEVEL2").read_bytes()
+    e, labs = _lancer_avec_etiquettes(1)
+    absent = ROOT / ("build/oric/cle/POP/0102.BIN" if cas == "salle" else "build/oric/cle/POP/0200.BIN")
+    cache = absent.with_suffix(".ABS")
+    try:
+        _jeu_jusqu_a(e, labs["oric_frame"])
+        assert not _message(e)
+        absent.rename(cache)
+        if cas == "salle":
+            _jeu_jusqu_a(e, s("PrepCut"))
+            e.cmd(f"write {s('cutscrn'):X} 02")
+        else:
+            e.cmd(f"write {s('NextLevel'):X} 02")
+        for _ in range(3):                             # plusieurs essais, tous en échec
+            _jeu_jusqu_a(e, labs["cs_msg"])
+        assert _message(e)
+        cache.rename(absent)
+        _jeu_jusqu_a(e, labs["oric_frame"])
+        assert not _message(e)
+        niveau, salle = (1, 2) if cas == "salle" else (2, brut[2048 + 64])
+        assert lire(e, s("level"), 1)[0] == niveau
+        fichier = io.fichier_salle(niveau, salle, data)
+        assert lire(e, ro.ROOM_IMG, len(fichier)) == fichier
+        if cas == "niveau":
+            assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
+    finally:
+        if cache.exists():
+            cache.rename(absent)
+        e.p.terminate()
+
+
 @pytest.mark.parametrize("sortie", ["YouWin", "YouLose", "GOATTRACT", "START"])
 def test_fin_de_partie_revient_au_niveau_1(modules, sortie):
     """Les autres sorties d'origine (victoire au niveau 14, temps écoulé, démonstration) reviennent au niveau 1 au lieu de la boucle Apple."""

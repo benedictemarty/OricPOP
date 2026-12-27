@@ -32,6 +32,7 @@ LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le ha
         .cerror * > PREV_BASE, "bibliothèques trop longues : elles recouvrent la liste mid précédente"
         * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
         .include "../src/son.s"
+        .include "../src/erreur.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
 tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
         .if RUN
@@ -50,7 +51,7 @@ rn_ok:  sta lv_niv
         sta L_PTR
         lda #>BLUEPRINT
         sta L_PTR+1
-        jsr charger
+        jsr charger_sur
         lda #1
         sta lv_neuf
         rts

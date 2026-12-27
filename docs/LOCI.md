@@ -1,6 +1,6 @@
 # Chargement des images d'une salle par la LOCI (US-005, étape E5)
 
-`src/loci.s` (`jsr charger_salle`, A = niveau, X = salle) lit `POP/NNSS.BIN` (images de la salle) et
+`src/chargesalle.s` (essais ; `jsr charger_salle`, A = niveau, X = salle) lit `POP/NNSS.BIN` (images de la salle) et
 `POP/NNSS.LST` (liste de dessin de SURE) depuis la clé USB, dans les tampons `BUF_IMG` ($2000, 5 Ko) et
 `BUF_LST` ($3400, 1 Ko), puis règle `D_IMG` et `D_LST` pour `salle` (E4). Carry = 1 et errno de la LOCI en
 cas d'erreur. Les fichiers ne sont ouverts qu'en lecture ; les noms sont sous `POP\` pour ne pas toucher au
@@ -23,3 +23,5 @@ Ces cycles sont ceux du modèle interne de Phosphoric, qui rend la lecture insta
 comptée. La vitesse réelle d'une LOCI n'est pas mesurable ici (pas de matériel). Même au coût de la copie,
 une salle se charge en 4 centièmes de seconde à 1 MHz. Un seul octet de longueur est testé pour l'erreur
 (OPEN) ; une erreur de lecture libère le descripteur mais n'a pas de test dédié.
+
+Dans le jeu, les salles et les niveaux sont lus par `charger_sur`, qui affiche un message et recommence en cas d'erreur (`docs/MOTEUR.md`, E13-2).

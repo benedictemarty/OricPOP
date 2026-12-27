@@ -87,4 +87,5 @@ appel_lay = hal_lay
         .include "../src/decor.s"
         .include "../src/lay.s"
         .include "../src/loci.s"
+        .include "../src/chargesalle.s"
         .include "../src/hal.s"

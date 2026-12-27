@@ -2,10 +2,8 @@
 ; Protocole validé par l'étude (Neo6502POP/docs/ETUDE-ORIC.md) : le nom est empilé à l'envers sur la pile
 ; XRAM, OPEN, READ_XRAM vers la XRAM, CLOSE, puis copie de la XRAM vers la RAM par RW0.
 ;
-; `charger_salle` : A = niveau (1 à 14), X = salle (1 à 24).
-;   Lit POP/NNSS.BIN (images) dans BUF_IMG et POP/NNSS.LST (liste de dessin) dans BUF_LST, et place
-;   D_IMG et D_LST sur ces tampons. Sortie : carry = 0 si tout va bien ; carry = 1 en cas d'erreur
-;   (A = errno de la LOCI lu en $03AD). Les fichiers sont lus en lecture seule.
+; `nom_salle` puis `charger` : un fichier de la clé, en lecture seule (carry = 1 et A = errno de la LOCI, lu en $03AD, en cas d'erreur).
+; Le jeu passe par `charger_sur` (changesalle.s), qui recommence ; `charger_salle` (essais) est dans chargesalle.s.
 ; Le code se modifie lui-même (chiffres du nom) : en RAM.
 
 ; (zp.s doit avoir été inclus avant)
@@ -22,39 +20,7 @@ OP_CLOSE     = $15
 OP_READ_XRAM = $17
 O_RDONLY     = $01
 MAX_LU       = $1400        ; octets demandés au plus (une salle fait au plus 4 083 octets)
-BUF_IMG      = $2000        ; 5 Ko : $2000 à $33FF
-BUF_LST      = $3400        ; 1 Ko : liste de dessin (4 x 182 + 1 octets au plus)
 IMG_BUF      = $E714        ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
-
-charger_salle:
-        jsr nom_salle
-        lda #<BUF_IMG
-        sta L_PTR
-        lda #>BUF_IMG
-        sta L_PTR+1
-        jsr charger
-        bcs l_fin
-        ldx #2              ; extension LST
--       lda ext_lst,x
-        sta l_nom+12,x
-        dex
-        bpl -
-        lda #<BUF_LST
-        sta L_PTR
-        lda #>BUF_LST
-        sta L_PTR+1
-        jsr charger
-        bcs l_fin
-        lda #<BUF_IMG
-        sta D_IMG
-        lda #>BUF_IMG
-        sta D_IMG+1
-        lda #<BUF_LST
-        sta D_LST
-        lda #>BUF_LST
-        sta D_LST+1
-        clc
-l_fin:  rts
 
 ; Écrit le nom 1:/POP/NNSS.BIN dans l_nom : A = niveau, X = salle.
 nom_salle:
@@ -258,4 +224,3 @@ l_len:  .byte 0             ; longueur du nom moins 1
 gab_salle: .text "1:/POP/NNSS.BIN"
 gab_image: .text "1:/POP/C0/NNN.IMG"
 ext_bin: .text "BIN"
-ext_lst: .text "LST"
