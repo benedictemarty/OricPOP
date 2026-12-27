@@ -1,4 +1,7 @@
-# Moteur d'origine sur l'Oric (US-006, étape E6)
+# Moteur d'origine sur l'Oric : journal technique (E6 à E13)
+
+> Ce fichier est un **journal** : chaque section décrit l'état au moment de l'étape. Les adresses, tailles et cadences des sections anciennes
+> ne sont plus à jour. Carte mémoire actuelle : `docs/CARTE.md` (générée par `make carte`). État des fonctions : `README.md`.
 
 Objectif de l'étape : faire tourner la boucle du jeu d'origine en 6502 NMOS sous Phosphoric, avec une HAL
 Oric minimale. Elle se fait par paliers, chacun testé.
@@ -118,7 +121,7 @@ figée des équivalences d'origine non encore portées (`chtable1-7`, `bgtable1-
 3. **Toutes les variables d'origine de `$200-$3FF` doivent être déplacées** (`$200, $212, $300, $320, $3C0, $3F0`),
    pas seulement trois : `BGset1` était à `$0303`, sur le VIA de l'Oric.
 
-Carte actuelle (adresses calculées, voir `ro._ADR`) :
+Carte à cette étape (périmée, voir `docs/CARTE.md`) :
 
 | Zone | Contenu |
 |---|---|
@@ -485,7 +488,7 @@ Une lecture ratée était ignorée : le décor était dessiné avec les images d
   (les images de la salle occupent `$9800-$9FFF`).
 - **Chargeur** : `boot.s` écrit au départ « CLE USB ILLISIBLE : NOUVEL ESSAI... » en encre noire, invisible ; une erreur le passe en rouge, puis tout recommence. L'initialisation est en `$0600`,
   exécutée avant d'être recouverte ; le reste doit tenir en `$0500-$05FF` (`.cerror`).
-- **Place** : `charger_salle` et les listes `.LST`, qui ne servaient qu'aux essais, sont dans `src/chargesalle.s`. Il reste 12 octets dans les bibliothèques et 15 dans le bloc `NIVEAU`.
+- **Place** : `charger_salle` et les listes `.LST`, qui ne servaient qu'aux essais, sont dans `src/chargesalle.s`. Place restante : voir `docs/CARTE.md`.
 - Limites : une image de personnage illisible n'est pas dessinée et sera relue à l'image suivante, sans message ; un fichier tronqué n'est pas détecté.
 - Tests : `test_fichier_illisible_message_puis_reprise` (salle et niveau), `test_boot_bin_absent_message_puis_demarrage` : fichier retiré de la clé puis remis.
 
@@ -497,3 +500,8 @@ La boucle principale était dans `tests/start_test.s` et les outils importaient 
 - `tools/construire.py` : `assembler_jeu`, `segments` (contenu de la RAM au lancement), `charger` (dans l'émulateur), `cle_salles` (fichiers de la clé), `niveau_brut`.
   `run_oric.py`, `boot_oric.py`, `fin_oric.py`, `mesure_trames.py` et `tests/test_start.py` s'en servent : la liste des segments n'est plus recopiée quatre fois.
 - Contrôle : `BOOT.BIN` identique à l'octet près avant et après (niveaux 1 et 4, et niveau 1 salle 3). `test_le_jeu_ne_depend_pas_des_essais` empêche le retour en arrière.
+
+### E13-4 : carte mémoire mesurée (US-012)
+
+`tools/carte_oric.py` mesure tous les blocs sur l'assemblage réel du jeu et écrit `docs/CARTE.md`. `tests/test_carte.py` s'en sert : avant, il assemblait une copie de la liste des
+bibliothèques avec des symboles factices, et prenait pour le bloc `NIVEAU` toute la place disponible, donc ne pouvait pas y voir un débordement.

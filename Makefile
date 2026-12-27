@@ -17,7 +17,11 @@ run_boot:
 run_fin:
 	$(PYTHON) tools/fin_oric.py --lancer
 
+# make carte : réécrit docs/CARTE.md (carte mémoire mesurée sur l'assemblage)
+carte:
+	$(PYTHON) tools/carte_oric.py
+
 test:
 	$(PYTHON) -m pytest tests/ -q -p no:cacheprovider
 
-.PHONY: run_oric boot run_boot run_fin test
+.PHONY: run_oric boot run_boot run_fin carte test

@@ -1,28 +1,59 @@
 # OricPOP
 
-Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé tel quel (traduit en 6502 NMOS) ; seule la couche matérielle (dessin hires, son AY-3-8910, clavier, chargement par la LOCI) est réécrite.
+Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.1.0` (sprint 1 terminé : audit NMOS, dessin par tables, convertisseur d'images).
+Version : `0.2.0` (le jeu démarre seul et se joue : déplacements, salles, combats, sons, changement de niveau, mort et reprise).
 
-> **Statut** : aucun code de jeu pour l'instant. L'étude de faisabilité (formats d'écran, mémoire, cycles, LOCI) est dans le projet frère `Neo6502POP`, fichier `docs/ETUDE-ORIC.md`, avec les essais et mesures reprises par ce projet. Le plan est dans `docs/PLAN.md`.
-
-## Choix retenus par l'étude
-- Plate-forme : Phosphoric seul (pas de LOCI matérielle).
-- Zone de jeu : **format C, 240×200 pixels** (tout l'écran hires), images réduites par facteurs 0,857 en largeur et 1,042 en hauteur ; blocs de décor de 24 pixels = 4 octets.
-- Dessin : décalage par tables (comme `HIRES.S` de l'Apple II), environ 14 200 cycles pour un prince.
-- Mémoire : images chargées par salle depuis la LOCI.
-
-## Tests
-```bash
-python3 -m pytest tests/ -q -p no:cacheprovider
-```
+![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
+## État
+
+| Fonction | État |
+|---|---|
+| Décors des 14 niveaux, changement de salle et de niveau | fait |
+| Prince, gardes, combat, herses, planches, torches | fait |
+| Effets sonores | faits (vérifiés sur les registres du PSG, pas à l'oreille) |
+| Mort du prince : ESPACE relance le niveau | fait, sans message à l'écran |
+| Clé USB illisible : message et nouvel essai | fait |
+| Écran titre, messages, musique, scènes de la princesse | à faire |
+| Sorties particulières des niveaux 6 et 12, limite de temps | à faire |
+| Passage de la victoire (niveau 14) au programme de fin | à faire : la victoire ramène au niveau 1 |
+| Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
+
+Aucune partie n'a été jouée du début à la fin : les essais automatiques couvrent des situations choisies. Le détail est dans `docs/agile/BACKLOG.md`.
+
+## Prérequis
+
+- Le projet `Neo6502POP`, construit (`build/asm`), avec son sous-module du code d'origine : `~/Projets/Neo6502POP`, ou la variable `POP_NEO` (que certains essais ignorent encore, US-014).
+- Phosphoric (essayé avec la version 2.31.26), son outil `bin2tap` et la ROM de l'Atmos : `~/Projets/Phosphoric`, ou les variables `ORIC_EMU`, `BIN2TAP` et `ORIC_ROM`.
+- `64tass` (1.60), Python 3 (essayé avec 3.13), `pytest` et `Pillow`.
+
 ## Lancer
 
-- `make run_boot` (ou `make boot` puis `phosphoric --loci --loci-usb build/oric/cle --tape build/boot/POP.TAP --fast-load`) : le jeu démarre seul depuis `POP.TAP`, sans `run_oric.py`.
-- Après la mort du prince, ESPACE relance le niveau (sans message à l'écran pour l'instant).
-- `make run_fin` : le programme de fin indépendant (`FIN.TAP`), un ciel de nuit où la princesse et le prince s'étreignent.
-- `make run_oric` (ou `make run_oric LEVEL=4`) : ouvre Phosphoric sur le niveau, dessiné par le code d'origine du jeu sur un Oric Atmos émulé, et lance la boucle d'images : flèches gauche/droite/haut/bas et ESPACE (bouton) font agir le prince. Cadence de 12 images par seconde pour la logique du jeu (quand le dessin avec un garde dépasse le budget, un dessin sur deux est sauté : l'affichage tombe alors à 6 images par seconde environ). Le prince clignote quand il bouge (un seul écran hires, pas de double tampon).
-- `make test` : tous les tests.
+| Commande | Effet |
+|---|---|
+| `make run_boot` | fabrique `POP.TAP` et la clé, puis ouvre Phosphoric : le jeu démarre seul |
+| `make boot LEVEL=4 ROOM=3` | fabrique seulement, avec un autre départ (niveau, salle) |
+| `make run_oric LEVEL=4` | charge le jeu directement en mémoire, sans passer par la cassette |
+| `make run_fin` | le programme de fin (`FIN.TAP`) : ciel de nuit, le prince et la princesse s'étreignent |
+| `make carte` | réécrit la carte mémoire `docs/CARTE.md` |
+| `make test` | tous les essais |
+
+Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main : `phosphoric --loci --loci-usb build/oric/cle --tape build/boot/POP.TAP --fast-load`.
+
+**Commandes** : flèches pour se déplacer, sauter et se baisser ; ESPACE est le bouton (agir, attaquer).
+
+**Cadence** : 12 images par seconde pour la logique du jeu. Avec un garde, un dessin sur deux est sauté : environ 6 images affichées par seconde. L'Oric n'a qu'un écran hires : un léger clignotement peut rester.
+
+## Organisation
+
+- `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/boot.s` : chargeur ; `src/fin.s` : programme de fin.
+- `tools/relocate_oric.py` : réadresse le code d'origine ; `tools/construire.py` : assemble le jeu et prépare la clé.
+- `docs/CARTE.md` : carte mémoire actuelle (générée) ; `docs/MOTEUR.md` : journal technique, étape par étape ; `docs/PLAN.md` : plan ; `docs/agile/` : vision, backlog, sprints.
+- `docs/AUDIT-NMOS.md`, `DESSIN.md`, `IMAGES.md`, `SALLE.md`, `LOCI.md` : une page par sujet. L'étude de faisabilité est dans `Neo6502POP`, `docs/ETUDE-ORIC.md`.
+
+## Droits
+
+Le code source de l'Apple II a été publié par Jordan Mechner, dont le README précise que cette publication n'accorde aucun droit sur *Prince of Persia*, marque et jeu d'Ubisoft. Ce dépôt est privé ; il contient des captures du jeu et sept courtes routines d'origine (`src/input_orig.s`).

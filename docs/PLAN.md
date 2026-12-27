@@ -2,7 +2,7 @@
 
 Objectif du prototype : **une salle du niveau 1 jouable** sous Phosphoric (décor, prince qui marche, clavier), avec le code d'origine du jeu. Rien d'autre (pas de combat, de son ni d'écran titre) avant d'avoir atteint cet objectif.
 
-Références : projet frère `~/Projets/Neo6502POP` (étude `docs/ETUDE-ORIC.md`, outils `oric/`, `tools/`). Ce projet **ne copie pas** le code d'origine : il le lit depuis le sous-module de `Neo6502POP` (variable `POP_NEO`, défaut `~/Projets/Neo6502POP`).
+Références : projet frère `~/Projets/Neo6502POP` (étude `docs/ETUDE-ORIC.md`, outils `oric/`, `tools/`). Ce projet ne copie pas le code d'origine, sauf sept courtes routines d'entrée (`src/input_orig.s`, générées) : il le lit depuis le sous-module de `Neo6502POP` (variable `POP_NEO`, défaut `~/Projets/Neo6502POP`).
 
 ## Contraintes de départ (mesurées dans l'étude)
 - RAM utile avec l'overlay : 56 Ko, dont 8 Ko d'écran hires ; code d'origine 34,5 Ko ; il reste 5 à 6 Ko pour tout le reste, d'où le chargement des images par salle.
@@ -22,6 +22,17 @@ Références : projet frère `~/Projets/Neo6502POP` (étude `docs/ETUDE-ORIC.md`
 | E7 | Clavier et marche du prince dans la salle | scénario de touches rejoué dans Phosphoric, position attendue |
 
 Après E7 seulement : changement de salle, garde et combat, son AY, écran titre.
+
+**E1 à E7 sont faites, l'objectif du prototype est atteint.** Suite :
+
+| Étape | Contenu | État |
+|---|---|---|
+| E8, E9 | dessin par bandes, garde, optimisations, cadence de 12 images par seconde | fait |
+| E10 | combat, changement de niveau, sons | fait |
+| E11, E12 | démarrage depuis `POP.TAP`, programme de fin | fait |
+| E13 | stabilisation (US-008 à US-012) | fait |
+| E14 | mémoire, essais reproductibles, fluidité (US-013 à US-015) | à faire |
+| E15 | fidélité des niveaux, jeu complet, matériel réel (US-016 à US-018) | à faire |
 
 ## Risques
 - Budget de cycles en combat (une passe obligatoire) ; son et écarts NMOS non comptés.

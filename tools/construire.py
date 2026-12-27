@@ -93,15 +93,20 @@ def niveau_brut(niveau, salle=0, depart=None):
     return bytes(brut)
 
 
+def definitions(niveau=1, jeu=True, dessin=True, trames=0, cadence=0, touche=(0, 0, 0)):
+    """Les paramètres d'assemblage (-D) de src/main.s."""
+    defs = {"LEVELNO": niveau, "BGSET": room.Data().bgset1[niveau], "DRAW": int(dessin), "RUN": int(jeu),
+            "FRAMES": trames, "PACE": cadence, "KEYCOL": touche[0], "KEYBIT": touche[1], "KEYAFTER": touche[2],
+            "ROOMIMG": ro.ROOM_IMG, "PEELBASE": ro.PEEL_BASE, "PREVBASE": ro.PREV_BASE, "HARNAIS": ro.HARNAIS}
+    return [f"{n}={v}" for n, v in defs.items()]
+
+
 def assembler_jeu(modules, dossier, niveau, jeu=True, dessin=True, trames=0, cadence=0, touche=(0, 0, 0)):
     """Assemble src/main.s dans DOSSIER ; rend (bibliothèques ou None, programme, étiquettes). JEU : la boucle sans fin ; sinon un
     essai de TRAMES images, avec la touche (colonne, bit, image) de la matrice du clavier."""
     dossier = Path(dossier)
     (dossier / "symboles.inc").write_text(texte_symboles(modules))
-    defs = {"LEVELNO": niveau, "BGSET": room.Data().bgset1[niveau], "DRAW": int(dessin), "RUN": int(jeu),
-            "FRAMES": trames, "PACE": cadence, "KEYCOL": touche[0], "KEYBIT": touche[1], "KEYAFTER": touche[2],
-            "ROOMIMG": ro.ROOM_IMG, "PEELBASE": ro.PEEL_BASE, "PREVBASE": ro.PREV_BASE, "HARNAIS": ro.HARNAIS}
-    return ph.assembler_en_deux(SOURCE, [f"{n}={v}" for n, v in defs.items()], dossier, dessin)
+    return ph.assembler_en_deux(SOURCE, definitions(niveau, jeu, dessin, trames, cadence, touche), dossier, dessin)
 
 
 def segments(modules, niveau, brut, libs, programme):

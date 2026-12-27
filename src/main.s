@@ -31,6 +31,7 @@ LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
         .include "frame.s"
+fin_bibliotheques:
         .cerror * > PREV_BASE, "bibliothèques trop longues : elles recouvrent la liste mid précédente"
         * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
         .include "son.s"
@@ -69,6 +70,7 @@ rn_relance:
 rn_partie:                         ; essais sans boucle de jeu : arrêt sur place
 rn_relance: jmp rn_relance
         .endif
+fin_niveau:
         .cerror * > $F068, "bloc NIVEAU trop long : il recouvre AUTO"
         .else
         .if DRAW
