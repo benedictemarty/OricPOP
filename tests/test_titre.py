@@ -130,7 +130,14 @@ def test_la_musique_joue_les_periodes_attendues(titre):
     for _ in range(30):
         titre.e.tourner(150_000)
         psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
-        vues.add(int(psg["r1"], 16) * 256 + int(psg["r0"], 16))
+        periode = int(psg["r1"], 16) * 256 + int(psg["r0"], 16)
+        if periode not in attendues:                           # arrêt entre les écritures des deux octets de la période : on relit juste après
+            for _ in range(60):
+                titre.e.cmd("step")
+                titre.e.attendre("EVT stopped")
+            psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
+            periode = int(psg["r1"], 16) * 256 + int(psg["r0"], 16)
+        vues.add(periode)
         assert psg["r7"] == "5C"
     assert len(vues) > 3 and vues <= attendues
 
@@ -153,18 +160,30 @@ def test_jouer_lance_le_niveau_choisi(titre, niveau):
     assert titre.lire(ro.CHOIX, 1)[0] != niveau               # choix oublié : la mort ou une nouvelle partie n'y reviennent pas
 
 
-def test_niveau_1_scene_d_ouverture_puis_jeu(titre):
-    """JOUER au niveau 1 : la scène du vizir, avec sa musique, est passée par RETURN ; le jeu commence."""
+def test_niveau_1_histoire_passee_par_une_touche(titre):
+    """JOUER au niveau 1 : le premier texte, avec sa musique ; RETURN mène tout de suite au jeu."""
     import scenes_oric as sc
-    octets = (bo.co.CLE / "POP/SC90.BIN").read_bytes()
+    ecran = sc.texte(1)[0][0][1]
     titre.touche("espace")
-    assert titre.e.tourner(60_000_000, lambda: titre.lire(0x0600, 0x80) == octets[6:6 + 0x80] and titre.lire(sc.TABLE, 4) in octets), "pas de scène"
+    assert titre.e.tourner(30_000_000, lambda: titre.lire(0xA000, 8000) == ecran), "pas de texte"
     titre.e.tourner(1_500_000)
     psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
     assert psg["r7"] == "79" and int(psg["r9"], 16) > 0
     titre.e.cmd("keys \\n")
     level = bo.co.symbole(ro.construire(), "level")
     assert titre.e.tourner(15_000_000, lambda: titre.lire(0xC000, 1) == b"\x4C" and titre.lire(level, 1) == b"\1")
+
+
+def test_niveau_1_histoire_complete(titre):
+    """Sans toucher au clavier : texte 1, scène du vizir, texte 2, niveau 1."""
+    import scenes_oric as sc
+    level = bo.co.symbole(ro.construire(), "level")
+    vizir = (bo.co.CLE / "POP/SC90.BIN").read_bytes()
+    lire = lambda: titre.lire(0xA000, 8000)
+    titre.touche("espace")
+    for quoi in (lambda: lire() == sc.texte(1)[0][0][1], lambda: lire()[:40 * 60] in vizir, lambda: lire() == sc.texte(2)[0][0][1],
+                 lambda: titre.lire(0xC000, 1) == b"\x4C" and titre.lire(level, 1) == b"\1"):
+        assert titre.e.tourner(45_000_000, quoi)
 
 
 def test_jeu_absent_message_puis_demarrage(jeu, titre):

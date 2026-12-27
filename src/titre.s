@@ -190,7 +190,7 @@ jouer:  lda #0
         sta CHOIX
         eor #$5A
         sta CHOIX+1
-        ldy #3                  ; le chargeur lira BOOT.BIN ; au niveau 1, la scène d'ouverture d'abord (elle le lit ensuite)
+        ldy #3                  ; le chargeur lira BOOT.BIN ; au niveau 1, l'histoire d'abord (textes et scène du vizir ; elle le lit ensuite)
         lda niveau
         cmp #1
         bne +
@@ -227,7 +227,7 @@ j_err:  ldx #0
         lda #<s_cle
         ldx #>s_cle
         jmp j_ecr
-t_boot: .text "BOOTSC90"
+t_boot: .text "BOOTSC91"
 
 ; --- affichage du menu ---
 seule:  sta chr                 ; le texte A/X, seul

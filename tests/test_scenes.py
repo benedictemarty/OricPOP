@@ -101,7 +101,7 @@ def test_quand_une_scene_est_jouee(modules):
             vus[niveau, minutes] = a if pc == lab["rn_prog"] else None
         assert {n: v for (n, m), v in vus.items() if m == 0x60} == {**dict.fromkeys(range(1, 15)), 2: 13, 4: 23, 6: 33, 8: 83, 9: 43, 12: 53}
         assert [vus[2, m] for m in (0x41, 0x40, 0x21, 0x20, 0x11, 0x10, 0x06, 0x05, 0x00)] == [13, 14, 14, 15, 15, 16, 16, 17, 17]
-        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70, 90}
+        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70, 90, 91, 92}
     finally:
         e.fin()
 

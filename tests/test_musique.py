@@ -43,7 +43,7 @@ def appeler(e, adresse, a=0):
 
 
 def test_scenes_et_jeu_ont_les_airs_que_l_original_demande():
-    assert set(mu.JEU) == set(range(1, 13)) and {3, 13, 14, 15, 16} <= set(mu.SCENES) and set(mu.OUVERTURE) == set(range(7, 13))
+    assert set(mu.JEU) == set(range(1, 13)) and {3, 13, 14, 15, 16} <= set(mu.SCENES) and set(mu.OUVERTURE) == {4, 5, *range(7, 13)}
     for air in (*mu.JEU.values(), *mu.SCENES.values(), *mu.OUVERTURE.values()):
         chant, basse = (sum(d for _, d in mu.notes(v)) for v in air[1:])
         assert abs(chant - basse) <= 1, air
@@ -91,7 +91,7 @@ def test_nouvelle_partie_air_du_danger_et_bruitages_en_meme_temps():
         for _ in range(2):
             ts.jusqu_a(e, lab["oric_frame"])
         r = psg(e)
-        assert r[7] in (0x78, 0x71) and r[8] and r[9]
+        assert r[7] == 0x79 and r[9]
         assert ts.lire(e, compte, 1)[0] > t0                       # le jeu continue
         for _ in range(mu.unites(mu.JEU[3])):
             ts.jusqu_a(e, lab["oric_frame"])

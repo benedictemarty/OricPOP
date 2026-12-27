@@ -36,12 +36,12 @@ de leur époque.
 | `$C000-$E541` | 9538 | bibliothèques de l'Oric | 282 |
 | `$E65C-$E7CF` | 372 | tampon d'une image de personnage |  |
 | `$E7D0-$EE87` | 1720 | décor, lignes 113 à 155 |  |
-| `$EE88-$F064` | 477 | sons, message, changement de niveau | 3 |
+| `$EE88-$F04D` | 454 | sons, message, changement de niveau | 26 |
 | `$F068-$FA28` | 2497 | AUTO (code d'origine) | 7 |
 | `$FA30-$FFCF` | 1440 | décor, lignes 156 à 191 | 32 |
 | `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |
 
-Total libre : 740 octets, en petits morceaux. La pile est en `$0100-$01FF`.
+Total libre : 763 octets, en petits morceaux. La pile est en `$0100-$01FF`.
 
 Blocs logés dans du code d'origine que le jeu n'atteint jamais (`tools/atteint_oric.py` en donne la liste) :
 

@@ -281,7 +281,8 @@ def composer(images, scene=1):
 TABLE = 0x0800
 ETATS = tuple(MINUTES)
 # scènes jouées par le jeu (src/main.s) : [(numéro de fichier SS de POP/99SS.BIN et POP/SCSS.BIN, scène, état du sablier, programme suivant)]
-SCENES = [(90, 0, 3, "BOOT"), *[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "FINI")]
+# 90 à 92 : le début de l'histoire, un texte, la scène du vizir, un texte ; une touche y mène tout de suite au jeu
+SCENES = [(91, "texte", 1, "SC90"), (90, 0, 3, "SC92"), (92, "texte", 2, "BOOT"), *[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "FINI")]
 # zones redessinées à part, en colonnes et lignes : flammes, sablier, étoiles ; le reste forme un seul rectangle par image
 REGIONS = ((13, 14, 100, 114), (25, 27, 100, 114), (19, 22, 126, 152), (2, 3, 96, 116))
 
@@ -320,36 +321,53 @@ def table(images, musique=b"\0"):
     return octets, depart
 
 
+def texte(n):
+    """([(centièmes, écran)], musique) du texte N (assets/texteN.png) : blanc sur bleu, filets jaunes ; il reste 20 secondes."""
+    from PIL import Image
+    px = Image.open(RACINE / f"assets/texte{n}.png").convert("1").load()
+    out = bytearray(0x40 | sum((px[c * 6 + p, y] != 0) << (5 - p) for p in range(6)) for y in range(200) for c in range(40))
+    for y in range(200):
+        assert out[y * 40] == out[y * 40 + 1] == 0x40, "les cases 0 et 1 sont pour les couleurs"
+        out[y * 40] = 0x14                              # fond bleu
+        if y < 12 or y >= 180:
+            out[y * 40 + 1] = 3                         # encre jaune
+    return [(200, bytes(out))] * 10, mu.partition([(20, mu.OUVERTURE[3 + n])])
+
+
 def programme(numero, images, musique, suivant):
     """(POP/99SS.BIN : le chargeur, POP/SCSS.BIN : la scène)."""
     import boot_oric as bo
     binaire, lab = ph.assembler(RACINE / "src/boot.s", ["FIN=1"])
     chargeur = Path(binaire).read_bytes()[:0x100].replace(b"FINI", b"SC%02d" % numero)
+    passe = "BOOT" if numero >= 90 else suivant
     d = Path(tempfile.mkdtemp(prefix="scene-"))
-    (d / "scene.inc").write_text(f'TABLE = {TABLE}\nMUET = {ro.MUET}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}"\n .endm\n')
+    (d / "scene.inc").write_text(f'TABLE = {TABLE}\nMUET = {ro.MUET}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}{passe}"\n .endm\n')
     code = Path(ph.assembler(RACINE / "src/scene.s", [], include=d)[0]).read_bytes()
     tab, depart = table(images, musique)
-    bas = bytes([0x40]) * 320                          # lignes 192 à 199 : noir (la ligne d'état du jeu)
-    return chargeur, bo.enregistrements([(0x0600, code), (TABLE, tab), (0xA000, depart + bas)], 0x0600)
+    depart += bytes([0x40]) * (8000 - len(depart))     # lignes 192 à 199 d'une scène : noir (la ligne d'état du jeu)
+    return chargeur, bo.enregistrements([(0x0600, code), (TABLE, tab), (0xA000, depart)], 0x0600)
 
 
 def fichiers(cle):
     """Écrit sur la clé les fichiers de toutes les scènes ; gardés dans build/scenes tant que rien de ce dont ils dépendent n'a changé."""
     dossier = RACINE / "build/scenes"
     sources = [Path(__file__), *(RACINE / "tools" / f"{n}.py" for n in ("images_oric", "boot_oric", "musique_oric")),
-               *(RACINE / "src" / f"{n}.s" for n in ("scene", "boot", "psg", "clavier"))]
+               *(RACINE / f"assets/texte{n}.png" for n in (1, 2)), *(RACINE / "src" / f"{n}.s" for n in ("scene", "boot", "psg", "clavier"))]
     marque = hashlib.sha1(b"".join(p.read_bytes() for p in sources)).hexdigest()
-    noms = [f"{p}{n:02d}.BIN" for n, *_ in SCENES for p in ("99", "SC")]
+    noms = [f"{p}{n:02d}.BIN" for n, *_ in SCENES for p in ("99", "SC") if n < 90 or p == "SC"]           # 90 et suivants : lus par le chargeur du titre
     if not (dossier / "marque").exists() or (dossier / "marque").read_text() != marque or not all((dossier / n).exists() for n in noms):
         dossier.mkdir(parents=True, exist_ok=True)
         modules, faites = modules_origine(), {}
         for numero, scene, etat, suivant in SCENES:
             origine = (1 if scene == 3 or (scene == 5 and etat < 7) else scene, etat)       # PlayCut3 = PlayCut1 ; PlayCut5 aussi, tant qu'il reste du temps
+            if scene == "texte":
+                faites[origine] = texte(etat)
             if origine not in faites:
                 images, airs = mettre_en_musique(relever(modules, *origine), scene)
                 faites[origine] = composer(images, scene), mu.partition(airs)
             chargeur, octets = programme(numero, *faites[origine], suivant)
-            (dossier / f"99{numero:02d}.BIN").write_bytes(chargeur)
+            if numero < 90:
+                (dossier / f"99{numero:02d}.BIN").write_bytes(chargeur)
             (dossier / f"SC{numero:02d}.BIN").write_bytes(octets)
         (dossier / "marque").write_text(marque)
     for n in noms:

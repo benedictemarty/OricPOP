@@ -1,7 +1,7 @@
 ; Une scène de la princesse (US-017) : programme indépendant, lu par le chargeur (src/boot.s, resté en $0500) comme l'épilogue.
 ; Table en TABLE, faite par tools/scenes_oric.py : nombre d'images (2), adresse de la musique (2, voir musique_oric.partition), puis pour chacune : durée en centièmes de seconde, nombre de rectangles, et
 ; par rectangle : adresse à l'écran (2), largeur, hauteur, adresse des octets (2). Le décor est déjà à l'écran ($A000).
-; ESPACE ou RETURN passe la scène. Ensuite, le chargeur lit le programme suivant (SUIVANT : BOOT, MENU ou FINI).
+; ESPACE ou RETURN passe la scène (et, au début de l'histoire, mène tout de suite au jeu). Ensuite, le chargeur lit le programme suivant (SUIVANT : BOOT, MENU ou FINI).
 ; Rythme : T1 du VIA, 100 passages par seconde, sans interruption (comme titre.s).
         .cpu "6502"
         .include "scene.inc"            ; TABLE, B_NOM, B_RELIRE, SUIVANT (macro)
@@ -120,14 +120,16 @@ attente:
         sta arme
         bne tic
 enf:    lda arme
-        bne fini
+        beq tic
+        ldy #7                  ; passée : le second nom
+        bne suite
 tic:    lda VIA_IFR
         and #$40
         beq tic
         lda VIA_T1CL            ; efface le drapeau
         jsr musique
         dec duree
-        bne tic
+        bne attente             ; (le clavier est lu à chaque centième : un texte reste 2 secondes par image)
         lda nb
         bne +
         dec nb_h
@@ -136,16 +138,18 @@ tic:    lda VIA_IFR
         ora nb_h
         beq fini
         jmp image
-fini:   lda #0
+fini:   ldy #3                  ; finie : le premier nom
+suite:  lda #0
         sta VIA_ACR
         jsr silence
         ldx #3
--       lda t_suivant,x
+-       lda t_suivant,y
         sta B_NOM+7,x
+        dey
         dex
         bpl -
         jmp B_RELIRE
-t_suivant: #SUIVANT
+t_suivant: #SUIVANT             ; deux noms de 4 lettres
 
 ; un centième de seconde de musique : (attente, nombre, (registre, valeur)...), attente 0 à la fin
 musique: lda m_n

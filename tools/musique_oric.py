@@ -31,6 +31,10 @@ SCENES = {
 }
 # la scène d'ouverture a sa propre numérotation (celle des airs du titre)
 OUVERTURE = {
+    4: ("Prolog", "D4:12 Eb4:4 F#4:8 G4:8 A4:16 Bb4:4 A4:4 G4:8 F#4:8 G4:4 F#4:4 Eb4:16 D4:8 F#4:8 A4:16 D5:12 C5:4 Bb4:8 A4:8 G4:8 F#4:4 Eb4:4 D4:16",
+        "D3:16 D3:16 D3:16 G2:16 D3:16 G2:16 D3:16 A2:16 G2:16 D3:16 G2:16 D2:16"),
+    5: ("Sumup", "A4:8 D5:8 C5:4 Bb4:4 A4:8 Bb4:8 A4:4 G4:4 F#4:16 G4:8 A4:4 Bb4:4 A4:8 F#4:8 Eb4:8 F#4:4 G4:4 F#4:16 D4:8 A4:8 G4:4 F#4:4 Eb4:8 D4:32",
+        "D3:16 A2:16 G2:16 D3:16 G2:16 D3:16 Eb3:16 D3:16 D3:16 A2:16 D2:32"),
     7: ("Princess", "A4:4 Bb4:2 A4:2 G4:4 F#4:4 G4:2 F#4:2 Eb4:4 D4:12", "D3:8 G2:8 A2:8 D3:12"),
     8: ("Squeek", "Eb5:1 D5:1 Eb5:1 -:2 D5:1 C5:1 D5:2", "-:8 -:1"),
     9: ("Vizier", "D3:4 Eb3:4 D3:2 Ab3:6 G3:4 Eb3:4 D3:12", "D2:8 D2:8 Eb2:8 D2:12"),

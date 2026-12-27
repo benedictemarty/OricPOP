@@ -1,9 +1,10 @@
-; Sons (PSG AY-3-8912) : remplace SOUND.S d'origine. Trois points d'entrée, appelés par le code d'origine :
-;   ADDSOUND (A = numéro du son : ajouté à `soundtable`), ZEROSOUND (table vidée), PLAYBACK (une fois par image : le dernier son
-;   demandé démarre ; sinon le son en cours avance d'une image). Un son est une suite de tons de `tb_sons` (période du PSG, bit 7 de
-;   l'octet haut = déclic de bruit, durée en images) ; une image dure 1/12 s. Voie A du PSG ; le mélangeur (registre 7) est mémorisé
-;   dans `snd_mix`, que le balayage du clavier (clavier.s) rétablit à chaque image.
-; Définitions attendues : POP_soundtable, POP_soundon, maxsfx = $20, SND_TONS (macro des tables).
+; Bruitages : remplace SOUND.S d'origine. Trois points d'entrée, appelés par le code d'origine :
+;   ADDSOUND (A = numéro du son : ajouté à `soundtable`), ZEROSOUND (table vidée), PLAYBACK (une fois par image : tous les sons demandés,
+;   du dernier au premier).
+; L'Apple II n'a qu'un haut-parleur, que le programme fait claquer. Ici, la voie A du PSG n'a ni ton ni bruit (mélangeur $79) : sa sortie suit
+; son volume, qui bascule entre 0 et SND_VOL aux mêmes instants que le haut-parleur d'origine. Comme à l'original, le jeu attend pendant
+; ce temps : 1 à 20 ms par son, 110 ms pour les messages.
+; Définitions attendues : POP_soundtable, POP_soundon, MAC_SONS et MAC_TONS (tools/sons_oric.py), oric_tick (cadence.s).
 
 SND_MAX = $20
 
@@ -34,79 +35,70 @@ snd_add:
 
 snd_play:
         lda POP_soundon
-        beq sp_ent
+        beq sp_fin
         ldx POP_soundtable
-        beq sp_ent
-        lda POP_soundtable,x       ; le dernier son demandé
+        beq sp_fin
+sp_son: stx snd_sx
+        lda POP_soundtable,x
         cmp #20
-        bcs sp_ent
+        bcs sp_suiv
         tax
-        lda tb_sons,x              ; premier ton, puis fin (déclarés par les offsets)
-        sta snd_p
+        ldy tb_sons,x              ; premier ton, puis fin
         lda tb_sons+1,x
         sta snd_f
-        jmp snd_suite
-sp_ent: lda snd_n
-        beq sp_fin
-        dec snd_n
-        bne sp_fin
-snd_suite:
-        ldx snd_p
-        cpx snd_f
-        bcs snd_coupe              ; plus de ton : silence
-        lda tb_tons,x              ; période basse
-        sta snd_lo
-        lda tb_tons+1,x
-        sta snd_hi
-        lda tb_tons+2,x
+sp_ton: lda tb_tons,y              ; attente entre deux claquements (2 octets), nombre de claquements
+        sta st_lo+1
+        lda tb_tons+1,y
+        sta st_hi+1
+        lda tb_tons+2,y
         sta snd_n
-        inx
-        inx
-        inx
-        stx snd_p
-        lda snd_hi
-        bmi sp_bruit
-        lda #$78                   ; voie A : tonalité seule (B et C : musique.s)
-        sta snd_mix
-        ldx #0
-        lda snd_lo
-        jsr ay_w
-        inx
-        lda snd_hi
-        jsr ay_w
-        jmp sp_vol
-sp_bruit:
-        lda #$71                   ; voie A : bruit seul
-        sta snd_mix
-        ldx #6
-        lda #6
-        jsr ay_w
-sp_vol: ldx #8
-        lda #12
-        jsr ay_w
-        ldx #7
-        lda snd_mix
-        jmp ay_w
+        iny
+        iny
+        iny
+        sty snd_p
+        lda #8                     ; registre 8 : volume de la voie A
+        sta $030F
+        lda #$FF
+        sta $030C
+        lda #$DD
+        sta $030C
+st_cl:  lda snd_v                  ; un claquement : 46 cycles + 5 x lo + 1284 x (hi - 1)
+        eor #SND_VOL
+        sta snd_v
+        sta $030F
+        lda #$FD
+        sta $030C
+        lda #$DD
+        sta $030C
+st_lo:  ldx #0
+st_hi:  ldy #0
+-       dex
+        bne -
+        dey
+        bne -
+        dec snd_n
+        bne st_cl
+        jsr oric_tick              ; (le temps passé ici compte dans la cadence)
+        ldy snd_p
+        cpy snd_f
+        bcc sp_ton
+sp_suiv: ldx snd_sx
+        dex
+        bne sp_son
+sp_fin: rts
 snd_coupe:
         lda #0
-        sta snd_n
-        lda #$79
-        sta snd_mix
+        sta snd_v
         ldx #8
-        lda #0
-        jsr ay_w
-        ldx #7
-        lda #$79
         jmp ay_w
-sp_fin: rts
 
         .include "psg.s"
 
+SND_VOL = 15
 snd_sx:  .byte 0
-snd_p:   .byte 0                   ; octet de tb_tons du prochain ton
+snd_p:   .byte 0                   ; octet de tb_tons du ton suivant
 snd_f:   .byte 0                   ; fin de la suite des tons du son en cours
-snd_n:   .byte 0                   ; images restantes du ton en cours (0 : aucun son)
-snd_lo:  .byte 0
-snd_hi:  .byte 0
+snd_n:   .byte 0                   ; claquements restants
+snd_v:   .byte 0                   ; niveau de la voie A
 tb_sons: #MAC_SONS                 ; offsets des 20 sons (+ fin) dans tb_tons
-tb_tons: #MAC_TONS                 ; période basse, période haute (+ bit 7 : bruit), images
+tb_tons: #MAC_TONS                 ; attente (2 octets), claquements

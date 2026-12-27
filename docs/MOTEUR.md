@@ -438,7 +438,7 @@ Un seul défaut : niveau 5, salle 9, le prince tombe contre le bord gauche (X = 
 rectangle vide : ni fond sauvegardé, ni remise. Corrigé (bord gauche négatif : première colonne 0, dernière = X + largeur - 255). Test : `test_prince_qui_tombe_au_bord_gauche_sans_trace`.
 
 ### E10-4 : les sons (PSG AY-3-8912)
-`src/son.s` remplace `SOUND.S` d'origine : `ZEROSOUND`, `ADDSOUND` (entrées de SPECIALK, `ro.stubs(son=True)`) et `PLAYBACK` (entrée de SOUND) sautent en tête du
+(Principe remplacé en E15-8 : voir plus bas.) `src/son.s` remplace `SOUND.S` d'origine : `ZEROSOUND`, `ADDSOUND` (entrées de SPECIALK, `ro.stubs(son=True)`) et `PLAYBACK` (entrée de SOUND) sautent en tête du
 bloc `NIVEAU` (`$EE88`). `oric_frame` appelle `playback` puis `zerosound` en début d'image, comme `MainLoop`. Le dernier son demandé démarre ; ses tons
 (`tools/sons_oric.py` : les 20 effets de `hal_build.SOUNDS` du portage Neo6502, bascule du haut-parleur = 13 + milieu x (9 x interne + 10) cycles) sont joués
 sur la voie A, un par durée en images du jeu (12 par seconde : un ton dure au moins 83 ms) ; un ton de moins de 10 ms devient un déclic de bruit.
@@ -671,3 +671,13 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
   blancs de l'apparition du sablier ne sont pas repris.
 - **MUSIQUE : NON** au menu vaut pour le titre, les scènes et le jeu (`MUET`, `$02FC`).
 - Tests : `tests/test_musique.py` (chaque air, registre par registre), `tests/test_titre.py` (ouverture puis jeu).
+
+### E15-8 : bruitages d'origine et textes de l'histoire (US-017)
+
+- **Bruitages** (`src/son.s`, `tools/sons_oric.py`) : cette version remplace celle décrite plus haut (tons du PSG réglés une fois par image, 83 ms au moins, déclics de bruit). L'Apple II fait claquer
+  son haut-parleur ; ici, la voie A n'a ni ton ni bruit, et son volume bascule entre 0 et 15 aux mêmes instants (à 3 % près, dont l'horloge de 1,023 MHz ramenée à 1 MHz). Hauteurs et durées de `SOUND.S`.
+  Tous les sons demandés dans une image sont joués, du dernier au premier. Comme à l'original, le jeu attend pendant ce temps (1 à 20 ms, 110 ms pour les messages) ; la cadence le rattrape.
+- Le départ d'un saut est muet, comme dans l'original : les pas s'entendent à l'élan de la course et à la réception.
+- **Textes de l'histoire** (`tools/textes_image.py`, `assets/texte1.png` et `texte2.png`) : les écrans d'origine ne sont pas publiés ; ils sont redessinés d'après des captures du jeu sur Apple II, avec une autre
+  police. JOUER au niveau 1 : `SC91` (texte 1), `SC90` (scène du vizir), `SC92` (texte 2), puis le jeu. Chaque texte reste 20 secondes, avec son air ; ESPACE ou RETURN mène tout de suite au jeu.
+- Tests : `tests/test_sons.py` (rythme mesuré au cycle près, valeurs relues dans `SOUND.S`), `tests/test_titre.py` (histoire complète, ou passée).

@@ -13,7 +13,6 @@ import outils  # noqa: E402
 outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
-import sons_oric as sn  # noqa: E402
 
 import construire as co  # noqa: E402
 from construire import cle_salles, symbole  # noqa: E402
@@ -485,45 +484,6 @@ def test_prince_qui_tombe_au_bord_gauche_sans_trace(modules):
         diff = [k for k in range(len(apres)) if apres[k] != complet[k]
                 and not any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)]
         assert not diff, (n, len(diff), diff[:10])
-
-
-def test_son_demande_joue_sur_le_psg(modules):
-    """Un son ajouté à `soundtable` (ici 8 : message clignotant, premier ton 500/15) est joué par PLAYBACK à l'image suivante : voie A du PSG,
-    période de `tools/sons_oric.py`, volume 12, mélangeur « tonalité seule » ; la table est ensuite vidée."""
-    import run_oric
-    labs = {}
-    ancien = ph.assembler
-
-    def capture(src, defs=(), include=None):
-        b, lab = ancien(src, defs, include)
-        labs.update(lab)
-        return b, lab
-    ph.assembler = capture
-    try:
-        e = run_oric.lancer(1, fenetre=False, suivants=())
-    finally:
-        ph.assembler = ancien
-    try:
-        e.p.stdin.write("pause\n")
-        e.p.stdin.flush()
-        e.attendre("EVT stopped")
-        e.tourner(3_000_000)
-        e.cmd(f"write {symbole(modules, 'soundtable'):X} 01 08")
-        e.cmd(f"break {labs['snd_play']:X}")
-        e.p.stdin.write("continue\n")
-        e.p.stdin.flush()
-        e.attendre("EVT stopped")
-        e.cmd("delete-all-breaks") if False else None
-        for _ in range(230):
-            e.p.stdin.write("step\n")
-            e.p.stdin.flush()
-            e.attendre("EVT stopped")
-        psg = dict(kv.split("=") for kv in e.cmd("peek psg").split()[1:] if kv.startswith("r"))
-        periode = sn.tons()[8][0][0]
-        assert (int(psg["r0"], 16), int(psg["r1"], 16)) == (periode & 255, periode >> 8)
-        assert (psg["r7"], psg["r8"]) == ("78", "0C")
-    finally:
-        e.p.terminate()
 
 
 # une scène par niveau (salles à pièces mobiles : herses, pics, planches, plaques, sorties), prise dans un balayage de 84 scènes
