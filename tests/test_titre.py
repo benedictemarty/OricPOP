@@ -84,6 +84,23 @@ def test_le_titre_affiche_l_image_et_le_prince_court(titre):
     assert len(course) > 20
 
 
+def test_lune_et_minarets_d_une_seule_couleur():
+    """Titre jaune ; la lune (cases 2 à 7) et les minarets (12, 21 à 23, 37 et 38) sont en bleu ciel du haut en bas."""
+    img = to.image()
+    def encres(y):
+        c, sortie = 7, []
+        for v in img[y * 40:y * 40 + 40]:
+            c = v if v < 8 else c
+            sortie.append((c, v & 0x3F if v & 0x40 else 0))
+        return sortie
+    for y in range(47, 104):
+        l = encres(y)
+        assert all(l[c][0] == 6 for c in (*range(2, 8), 37, 38)), y
+        assert y < 58 or all(e == 6 for e, _ in l), y
+    for y in range(4, 58):
+        assert all(e == 3 for e, v in encres(y)[14:36] if v), y
+
+
 def test_menu_choix_niveau_musique_commandes(titre):
     assert titre.ligne_inverse() == [0]
     titre.touche("haut")

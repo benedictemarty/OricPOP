@@ -20,12 +20,14 @@ from popdata import imgtab  # noqa: E402
 DONNEES = 0x1000                    # police, prince et musique, après le programme
 SOL, HAUT_COURSE = 148, 44          # le prince court sur les lignes 104 à 147
 CYCLE = 48                          # pixels parcourus en 8 images (44,6 dans le jeu : arrondi à 8 octets)
-COULEURS = ((0, 62, 3), (62, 104, 6), (104, 148, 7), (148, 152, 6), (152, 200, 3))     # (première ligne, fin, encre)
+COULEURS = ((0, 44, 3), (44, 104, 6), (104, 148, 7), (148, 152, 6), (152, 200, 3))     # (première ligne, fin, encre)
+# « PERSIA » (cases 14 à 35) est à côté de la lune et du grand minaret : sur ces lignes, l'encre change dans une case vide
+ENCRES = ((44, 58, range(13, 8, -1), 3), (44, 58, range(36, 37), 6))     # (première ligne, fin, cases possibles, encre)
 VOLUMES = (12, 9, 10)
 
 
 def image():
-    """Écran de 8000 octets ; la colonne 0 porte la couleur de l'encre de la ligne."""
+    """Écran de 8000 octets ; la colonne 0 porte la couleur de l'encre de la ligne ; ENCRES la change en cours de ligne."""
     img = Image.open(RACINE / "assets/titre.png").convert("1")
     assert img.size == (240, 200)
     px = img.load()
@@ -33,6 +35,9 @@ def image():
     for a, b, encre in COULEURS:
         for y in range(a, b):
             out[y * 40] = encre
+    for a, b, cases, encre in ENCRES:
+        for y in range(a, b):
+            out[y * 40 + next(c for c in cases if out[y * 40 + c] == 0x40)] = encre
     return bytes(out)
 
 

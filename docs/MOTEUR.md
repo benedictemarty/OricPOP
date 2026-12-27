@@ -576,7 +576,7 @@ Mesures sous Phosphoric (`tools/mesure_trames.py`, sans cadence, durée médiane
 Programme indépendant, comme `FIN.TAP` : il ne prend aucune place au jeu. `POP.TAP` lit `POP/MENU.BIN` (`src/titre.s`, en `$0600`), puis JOUER fait lire `POP/BOOT.BIN` par le même
 chargeur, resté en `$0500` ; l'image reste à l'écran pendant ce temps.
 
-- Image `assets/titre.png` dessinée par `tools/titre_image.py` (versionnée ; la police n'est pas nécessaire pour construire le jeu). Une couleur d'encre par ligne, en colonne 0.
+- Image `assets/titre.png` dessinée par `tools/titre_image.py` (versionnée ; la police n'est pas nécessaire pour construire le jeu). Une couleur d'encre par ligne, en colonne 0 ; à côté de « PERSIA », elle change aussi dans des cases vides (`ENCRES`), pour que la lune et les minarets soient d'une seule couleur.
 - Menu : JOUER, NIVEAU (1 à 14), MUSIQUE, COMMANDES. Flèches, puis ESPACE ou RETURN.
 - Le niveau choisi est laissé en `$02FA`, suivi de son complément à `$5A` : `main.s` ne le croit que si les deux octets s'accordent, et l'oublie aussitôt. Le fichier du niveau est
   alors relu sur la clé, par la voie du changement de niveau.

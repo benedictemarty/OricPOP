@@ -10,6 +10,9 @@ run_oric:
 boot:
 	$(PYTHON) tools/boot_oric.py --level $(LEVEL) --room $(ROOM)
 
+# make run : le jeu complet, depuis l'écran titre
+run: run_boot
+
 run_boot:
 	$(PYTHON) tools/boot_oric.py --level $(LEVEL) --room $(ROOM) --lancer
 
@@ -24,4 +27,4 @@ carte:
 test:
 	$(PYTHON) -m pytest tests/ -q -p no:cacheprovider
 
-.PHONY: run_oric boot run_boot run_fin carte test
+.PHONY: run run_oric boot run_boot run_fin carte test
