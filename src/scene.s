@@ -37,7 +37,7 @@ debut:  sei
         bne -
         lda #30
         sta $BFDF
-        lda #$79                ; voies B et C
+        lda #$71                ; voies B et C : les airs ; voie A : bruit (le tonnerre)
         sta snd_mix
         jsr silence
         jsr kb_scan             ; (écrit aussi le mélangeur)

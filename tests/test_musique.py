@@ -43,7 +43,7 @@ def appeler(e, adresse, a=0):
 
 
 def test_scenes_et_jeu_ont_les_airs_que_l_original_demande():
-    assert set(mu.JEU) == set(range(1, 13)) and {3, 13, 14, 15, 16} <= set(mu.SCENES) and set(mu.OUVERTURE) == {4, 5, *range(7, 13)}
+    assert set(mu.JEU) == set(range(1, 13)) and {3, 13, 14, 15, 16} <= set(mu.SCENES) and set(mu.OUVERTURE) == set(range(4, 13))
     for air in (*mu.JEU.values(), *mu.SCENES.values(), *mu.OUVERTURE.values()):
         chant, basse = (sum(d for _, d in mu.notes(v)) for v in air[1:])
         assert abs(chant - basse) <= 1, air
@@ -147,3 +147,19 @@ def test_une_scene_attend_la_fin_de_ses_airs(scene, etat):
     assert airs and [im for k, im in enumerate(suite) if k == 0 or im is not suite[k - 1]] == images      # rien d'ôté, rien de déplacé
     fins = [t + 8 * mu.unites(a) for t, a in airs]
     assert all(f <= t for f, (t, _) in zip(fins, airs[1:])) and fins[-1] <= total + 8
+
+
+def test_tonnerre_et_eclairs_quand_le_sablier_apparait():
+    """Scène d'ouverture : à l'image où le sablier apparaît, cinq écrans blancs et le bruit de la voie A, qui finit par se taire."""
+    images, _ = sc.mettre_en_musique(sc.relever(sc.modules_origine(), 0, 3), 0)
+    k, t = sc.apparition(images)
+    assert not any(im["bg"] for im in images[:k]) and images[k]["bg"]
+    faux = [(sc.duree(im), bytes([0x40 + n % 32]) * 7680) for n, im in enumerate(images)]
+    suite = sc.eclairs(faux, k)
+    blancs = [n for n, (_, x) in enumerate(suite) if x[0] == 0x17]
+    assert blancs == [k, k + 2, k + 4, k + 6, k + 8] and all(suite[n][1][::40] == b"\x17" * 192 for n in blancs)
+    assert sum(d for d, _ in suite) == sum(d for d, _ in faux) and [x for _, x in suite if x[0] != 0x17] == [x for _, x in faux]
+    lue = jouer_partition(mu.partition([(t + 45, mu.OUVERTURE[11])], t))
+    bruit = [(m, r[6], r[8]) for m, r in sorted(lue.items()) if 8 in r]
+    assert bruit[0] == (t, 3, 15) and bruit[-1][2] == 0 and 150 < bruit[-1][0] - t < 220
+    assert len({m for m, *_ in bruit}) == len(mu.TONNERRE)

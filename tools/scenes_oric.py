@@ -244,6 +244,23 @@ def mettre_en_musique(images, scene):
     return sortie, airs
 
 
+def apparition(images):
+    """(image, instant en centièmes) où le sablier apparaît dans la scène d'ouverture."""
+    k = next(k for k, im in enumerate(images) if im["bg"])
+    return k, sum(map(duree, images[:k]))
+
+
+def eclairs(ecrans, k):
+    """Cinq éclairs (lightning = 5, lightcolor = blanc) à partir de l'image K : un attribut « papier blanc » dans la première case de chaque
+    ligne blanchit tout l'écran, une demi-image sur deux."""
+    sortie = list(ecrans[:k])
+    for cs, ecran in ecrans[k:k + 5]:
+        blanc = bytearray(ecran)
+        blanc[::40] = bytes([0x17]) * (len(ecran) // 40)
+        sortie += [(cs // 2, bytes(blanc)), (cs - cs // 2, ecran)]
+    return sortie + list(ecrans[k + 5:])
+
+
 def composer(images, scene=1):
     """[(centièmes de seconde, écran réduit)] : flammes, étoiles et sable compris (tirage au sort fixe)."""
     import random
@@ -282,9 +299,9 @@ TABLE = 0x0800
 ETATS = tuple(MINUTES)
 # scènes jouées par le jeu (src/main.s) : [(numéro de fichier SS de POP/99SS.BIN et POP/SCSS.BIN, scène, état du sablier, programme suivant)]
 # 90 à 92 : le début de l'histoire, un texte, la scène du vizir, un texte ; une touche y mène tout de suite au jeu
-SCENES = [(91, "texte", 1, "SC90"), (90, 0, 3, "SC92"), (92, "texte", 2, "BOOT"), *[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "FINI")]
-# zones redessinées à part, en colonnes et lignes : flammes, sablier, étoiles ; le reste forme un seul rectangle par image
-REGIONS = ((13, 14, 100, 114), (25, 27, 100, 114), (19, 22, 126, 152), (2, 3, 96, 116))
+SCENES = [(91, "texte", 1, "SC90"), (90, 0, 3, "SC92"), (92, "texte", 2, "BOOT"), *[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "SC93"), (93, "texte", 3, "FINI")]
+# zones redessinées à part, en colonnes et lignes : éclairs, flammes, sablier, étoiles ; le reste forme un seul rectangle par image
+REGIONS = ((0, 1, 0, 192), (13, 14, 100, 114), (25, 27, 100, 114), (19, 22, 126, 152), (2, 3, 96, 116))
 
 
 def _rectangles(avant, apres):
@@ -322,13 +339,13 @@ def table(images, musique=b"\0"):
 
 
 def texte(n):
-    """([(centièmes, écran)], musique) du texte N (assets/texteN.png) : blanc sur bleu, filets jaunes ; il reste 20 secondes."""
+    """([(centièmes, écran)], musique) du texte N (assets/texteN.png) : blanc sur bleu, ou sur rouge pour la victoire, filets jaunes ; il reste 20 secondes."""
     from PIL import Image
     px = Image.open(RACINE / f"assets/texte{n}.png").convert("1").load()
     out = bytearray(0x40 | sum((px[c * 6 + p, y] != 0) << (5 - p) for p in range(6)) for y in range(200) for c in range(40))
     for y in range(200):
         assert out[y * 40] == out[y * 40 + 1] == 0x40, "les cases 0 et 1 sont pour les couleurs"
-        out[y * 40] = 0x14                              # fond bleu
+        out[y * 40] = 0x11 if n == 3 else 0x14          # fond rouge ou bleu
         if y < 12 or y >= 180:
             out[y * 40 + 1] = 3                         # encre jaune
     return [(200, bytes(out))] * 10, mu.partition([(20, mu.OUVERTURE[3 + n])])
@@ -339,7 +356,7 @@ def programme(numero, images, musique, suivant):
     import boot_oric as bo
     binaire, lab = ph.assembler(RACINE / "src/boot.s", ["FIN=1"])
     chargeur = Path(binaire).read_bytes()[:0x100].replace(b"FINI", b"SC%02d" % numero)
-    passe = "BOOT" if numero >= 90 else suivant
+    passe = "BOOT" if numero in (90, 91, 92) else suivant
     d = Path(tempfile.mkdtemp(prefix="scene-"))
     (d / "scene.inc").write_text(f'TABLE = {TABLE}\nMUET = {ro.MUET}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}{passe}"\n .endm\n')
     code = Path(ph.assembler(RACINE / "src/scene.s", [], include=d)[0]).read_bytes()
@@ -352,7 +369,7 @@ def fichiers(cle):
     """Écrit sur la clé les fichiers de toutes les scènes ; gardés dans build/scenes tant que rien de ce dont ils dépendent n'a changé."""
     dossier = RACINE / "build/scenes"
     sources = [Path(__file__), *(RACINE / "tools" / f"{n}.py" for n in ("images_oric", "boot_oric", "musique_oric")),
-               *(RACINE / f"assets/texte{n}.png" for n in (1, 2)), *(RACINE / "src" / f"{n}.s" for n in ("scene", "boot", "psg", "clavier"))]
+               *(RACINE / f"assets/texte{n}.png" for n in (1, 2, 3)), *(RACINE / "src" / f"{n}.s" for n in ("scene", "boot", "psg", "clavier"))]
     marque = hashlib.sha1(b"".join(p.read_bytes() for p in sources)).hexdigest()
     noms = [f"{p}{n:02d}.BIN" for n, *_ in SCENES for p in ("99", "SC") if n < 90 or p == "SC"]           # 90 et suivants : lus par le chargeur du titre
     if not (dossier / "marque").exists() or (dossier / "marque").read_text() != marque or not all((dossier / n).exists() for n in noms):
@@ -364,7 +381,11 @@ def fichiers(cle):
                 faites[origine] = texte(etat)
             if origine not in faites:
                 images, airs = mettre_en_musique(relever(modules, *origine), scene)
-                faites[origine] = composer(images, scene), mu.partition(airs)
+                ecrans, tonnerre = composer(images, scene), None
+                if scene == 0:
+                    k, tonnerre = apparition(images)
+                    ecrans = eclairs(ecrans, k)
+                faites[origine] = ecrans, mu.partition(airs, tonnerre)
             chargeur, octets = programme(numero, *faites[origine], suivant)
             if numero < 90:
                 (dossier / f"99{numero:02d}.BIN").write_bytes(chargeur)

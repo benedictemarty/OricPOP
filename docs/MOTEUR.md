@@ -667,8 +667,7 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
   L'air de l'escalier est joué jusqu'au bout avant le niveau suivant.
 - **Dans les scènes** : `mettre_en_musique` place chaque air là où l'original appelle `PlaySong`, et répète l'image s'il est plus long que l'attente prévue sans son. `scene.s` lit des écritures toutes prêtes
   dans le PSG, au centième de seconde.
-- **Scène d'ouverture** (scène 0, `POP/SC90.BIN`, 27 secondes) : `IMG.CHTAB6.A` contient la princesse et le vizir. L'original la montre avec les titres ; ici elle précède le niveau 1 quand on choisit JOUER. Les éclairs
-  blancs de l'apparition du sablier ne sont pas repris.
+- **Scène d'ouverture** (scène 0, `POP/SC90.BIN`, 27 secondes) : `IMG.CHTAB6.A` contient la princesse et le vizir. L'original la montre avec les titres ; ici elle précède le niveau 1 quand on choisit JOUER. Le tonnerre et les éclairs du sablier : voir E15-8.
 - **MUSIQUE : NON** au menu vaut pour le titre, les scènes et le jeu (`MUET`, `$02FC`).
 - Tests : `tests/test_musique.py` (chaque air, registre par registre), `tests/test_titre.py` (ouverture puis jeu).
 
@@ -681,3 +680,8 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
 - **Textes de l'histoire** (`tools/textes_image.py`, `assets/texte1.png` et `texte2.png`) : les écrans d'origine ne sont pas publiés ; ils sont redessinés d'après des captures du jeu sur Apple II, avec une autre
   police. JOUER au niveau 1 : `SC91` (texte 1), `SC90` (scène du vizir), `SC92` (texte 2), puis le jeu. Chaque texte reste 20 secondes, avec son air ; ESPACE ou RETURN mène tout de suite au jeu.
 - Tests : `tests/test_sons.py` (rythme mesuré au cycle près, valeurs relues dans `SOUND.S`), `tests/test_titre.py` (histoire complète, ou passée).
+- **Texte de la victoire** (`assets/texte3.png`, `SC93`) : entre les retrouvailles (`SC70`) et l'épilogue (`FINI`), blanc sur rouge, redessiné lui aussi d'après une capture. ESPACE ou RETURN passe à l'épilogue.
+  Test : `tests/test_fin.py` (victoire, texte, épilogue, écran titre).
+- **Tonnerre et éclairs** : quand le vizir fait apparaître le sablier, cinq éclairs blancs (`lightning` = 5 dans l'original) et un coup de tonnerre. Un éclair est un attribut « papier blanc » dans la première case de
+  chaque ligne : 192 octets suffisent à blanchir l'écran. Le tonnerre est un bruit de la voie A qui roule environ 2 secondes ; son original n'est pas dans les sources, il est refait d'après la description d'un joueur. Il se tait avec
+  « MUSIQUE : NON ».

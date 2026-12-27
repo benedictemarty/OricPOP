@@ -46,6 +46,7 @@ def test_victoire_epilogue_puis_retour_au_titre():
     import boot_oric as bo
     import construire as co
     import run_oric as rr
+    import scenes_oric as sc
     bo.fabriquer(1)                                    # la clé complète : MENU.BIN compris
     modules = bo.ro.construire()
     final = fo.construire()[2]
@@ -62,6 +63,7 @@ def test_victoire_epilogue_puis_retour_au_titre():
         e.attendre("EVT stopped")
         e.cmd(f"write {cut:X} 5")
         e.cmd(f"unbreak {point}")
+        assert e.tourner(100_000_000, lambda: _lire(e, 0xA000, 8000) == sc.texte(3)[0][0][1]), "le texte de la victoire n'apparaît pas"
         assert e.tourner(200_000_000, lambda: _lire(e, 0xA000, 8000) == final), "l'épilogue n'apparaît pas"
         e.tourner(3_000_000)
         assert _lire(e, 0xA000, 8000) == final         # il attend une touche

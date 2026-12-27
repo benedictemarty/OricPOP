@@ -101,7 +101,7 @@ def test_quand_une_scene_est_jouee(modules):
             vus[niveau, minutes] = a if pc == lab["rn_prog"] else None
         assert {n: v for (n, m), v in vus.items() if m == 0x60} == {**dict.fromkeys(range(1, 15)), 2: 13, 4: 23, 6: 33, 8: 83, 9: 43, 12: 53}
         assert [vus[2, m] for m in (0x41, 0x40, 0x21, 0x20, 0x11, 0x10, 0x06, 0x05, 0x00)] == [13, 14, 14, 15, 15, 16, 16, 17, 17]
-        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70, 90, 91, 92}
+        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70, 90, 91, 92, 93}
     finally:
         e.fin()
 
@@ -142,7 +142,11 @@ def _scene(numero):
         adr, n = int.from_bytes(octets[k + 1:k + 3], "little"), int.from_bytes(octets[k + 3:k + 5], "little")
         blocs[adr] = octets[k + 6:k + 6 + n]
         k += 6 + n
-    return blocs[sc.TABLE], blocs[0xA000][:7680]
+    table, a = b"", sc.TABLE
+    while a in blocs and a < 0xA000:                   # une longue table est en plusieurs morceaux
+        table += blocs[a]
+        a += len(blocs[a])
+    return table, blocs[0xA000][:7680]
 
 
 def test_temps_ecoule_sablier_vide_puis_titre(modules):
@@ -161,3 +165,11 @@ def test_temps_ecoule_sablier_vide_puis_titre(modules):
         assert e.tourner(60_000_000, lambda: lire(e, 0xA000, 2000) == titre), "l'écran titre ne revient pas"
     finally:
         e.fin()
+
+
+def test_eclairs_dans_le_fichier_de_la_scene_d_ouverture(modules):
+    """POP/SC90.BIN : cinq fois un écran blanc (attribut en première case de chaque ligne), et l'image intacte ensuite."""
+    ecrans = [x for _, x in rejouer(*_scene(90))]
+    blancs = [n for n, x in enumerate(ecrans) if x[::40] == b"\x17" * 192]
+    assert len(blancs) == 5 and [b - a for a, b in zip(blancs, blancs[1:])] == [2] * 4
+    assert all(ecrans[n + 1][::40] == ecrans[0][::40] and len(ecrans[n]) == 7680 for n in blancs)

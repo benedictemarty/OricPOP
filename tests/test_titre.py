@@ -168,7 +168,7 @@ def test_niveau_1_histoire_passee_par_une_touche(titre):
     assert titre.e.tourner(30_000_000, lambda: titre.lire(0xA000, 8000) == ecran), "pas de texte"
     titre.e.tourner(1_500_000)
     psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
-    assert psg["r7"] == "79" and int(psg["r9"], 16) > 0
+    assert psg["r7"] == "71" and int(psg["r9"], 16) > 0
     titre.e.cmd("keys \\n")
     level = bo.co.symbole(ro.construire(), "level")
     assert titre.e.tourner(15_000_000, lambda: titre.lire(0xC000, 1) == b"\x4C" and titre.lire(level, 1) == b"\1")

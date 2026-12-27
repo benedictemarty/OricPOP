@@ -35,6 +35,8 @@ OUVERTURE = {
         "D3:16 D3:16 D3:16 G2:16 D3:16 G2:16 D3:16 A2:16 G2:16 D3:16 G2:16 D2:16"),
     5: ("Sumup", "A4:8 D5:8 C5:4 Bb4:4 A4:8 Bb4:8 A4:4 G4:4 F#4:16 G4:8 A4:4 Bb4:4 A4:8 F#4:8 Eb4:8 F#4:4 G4:4 F#4:16 D4:8 A4:8 G4:4 F#4:4 Eb4:8 D4:32",
         "D3:16 A2:16 G2:16 D3:16 G2:16 D3:16 Eb3:16 D3:16 D3:16 A2:16 D2:32"),
+    6: ("Epilog", "D4:8 F#4:8 A4:12 Bb4:4 A4:8 G4:8 F#4:16 G4:8 A4:8 D5:16 C5:8 Bb4:8 A4:16 D5:8 A4:8 Bb4:8 G4:8 A4:8 F#4:4 Eb4:4 D4:32",
+        "D3:16 D3:16 G2:16 D3:16 G2:16 D3:16 G2:16 D3:16 D3:16 G2:16 A2:16 D3:32"),
     7: ("Princess", "A4:4 Bb4:2 A4:2 G4:4 F#4:4 G4:2 F#4:2 Eb4:4 D4:12", "D3:8 G2:8 A2:8 D3:12"),
     8: ("Squeek", "Eb5:1 D5:1 Eb5:1 -:2 D5:1 C5:1 D5:2", "-:8 -:1"),
     9: ("Vizier", "D3:4 Eb3:4 D3:2 Ab3:6 G3:4 Eb3:4 D3:12", "D2:8 D2:8 Eb2:8 D2:12"),
@@ -98,13 +100,19 @@ def ecritures(air):
     return sortie
 
 
-def partition(placements):
-    """Octets lus par src/scene.s pour [(début en centièmes, air)] : attente, nombre d'écritures, (registre, valeur)... ; attente 0 : fin."""
+# le coup de tonnerre de la scène d'ouverture : bruit de la voie A, un claquement sec puis un roulement qui s'éteint (période du bruit, volume)
+TONNERRE = [(p, v) for p, v in zip([3, 6, 12, 20, 26] + [31] * 21, (15, 15, 15, 14, 15, 13, 15, 12, 14, 13, 11, 14, 10, 12, 9, 11, 8, 10, 7, 8, 6, 7, 5, 4, 2, 0))]
+
+
+def partition(placements, tonnerre=None):
+    """Octets lus par src/scene.s pour [(début en centièmes, air)] et, s'il y a lieu, l'instant du tonnerre : attente, nombre d'écritures, (registre, valeur)... ; attente 0 : fin."""
     moments = {}
     for debut, air in placements:
         for k, regs in enumerate(ecritures(air)):
             if regs:
                 moments.setdefault(debut + k * CENTIEMES, {}).update(regs)
+    for k, (bruit, volume) in enumerate(TONNERRE if tonnerre is not None else ()):
+        moments.setdefault(tonnerre + k * CENTIEMES // 2 * (1 if k < 4 else 2) - (0 if k < 4 else 4 * CENTIEMES // 2), {}).update({6: bruit, 8: volume})
     sortie, t = bytearray(), -1
     for m in sorted(moments):
         while m - t > 255:
