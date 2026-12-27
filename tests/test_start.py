@@ -1,7 +1,6 @@
 """E6.4b-2 : le début de niveau d'origine (SETINITIALS, initialguards, initCDbuf, STARTKID, PrepCut) tourne en NMOS
 sur les 14 niveaux et place le prince là où l'INFO du niveau le dit."""
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -10,23 +9,21 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 import sons_oric as sn  # noqa: E402
 
-POP_NEO = ro.POP_NEO
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (POP_NEO / "build/asm/SUBS.asm").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou build/asm de Neo6502POP absent")
-if not _absent:
-    import construire as co  # noqa: E402
-    from construire import cle_salles, symbole  # noqa: E402
-    import salle_oric as so  # noqa: E402
-    import images_oric as io  # noqa: E402
-    sys.path.insert(0, str(ROOT / "tests"))
-    import test_lay  # noqa: E402
-    sys.path.insert(0, str(POP_NEO / "tools"))
-    import popdata  # noqa: E402
-    from popdata import room  # noqa: E402
+import construire as co  # noqa: E402
+from construire import cle_salles, symbole  # noqa: E402
+import salle_oric as so  # noqa: E402
+import images_oric as io  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+import test_lay  # noqa: E402
+sys.path.insert(0, str(ro.POP_NEO / "tools"))
+import popdata  # noqa: E402
+from popdata import room  # noqa: E402
 
 LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife", "CharPosn"]
 
@@ -299,7 +296,6 @@ def test_combat_niveau_2_sans_trace(modules):
 def test_changement_de_niveau_charge_le_niveau_suivant(modules):
     """Le jeu (harnais RUN) tourne au niveau 1 ; NextLevel = 3 (sortie du niveau) : le niveau 3 est lu sur la clé (POP/0300.BIN),
     le début de niveau d'origine est refait (salle de départ, décor de cette salle) et le jeu reprend."""
-    import time
     import run_oric
     data = room.Data()
     e = run_oric.lancer(1, fenetre=False, suivants=(2,))
@@ -309,31 +305,20 @@ def test_changement_de_niveau_charge_le_niveau_suivant(modules):
             e.p.stdin.flush()
             e.attendre("EVT stopped")
 
-        def reprise():
-            e.p.stdin.write("continue\n")
-            e.p.stdin.flush()
-        time.sleep(1.5)
         arret()
+        e.tourner(3_000_000)
         assert lire(e, symbole(modules, "level"), 1)[0] == 1
         e.cmd(f"write {symbole(modules, 'NextLevel'):X} 03", prefixe="OK")
-        reprise()
         brut = (popdata.LEVELS_DIR / "LEVEL3").read_bytes()
-        for _ in range(40):
-            time.sleep(0.5)
-            arret()
-            vu = (lire(e, symbole(modules, "level"), 1)[0], lire(e, symbole(modules, "VisScrn"), 1)[0])
-            if vu == (3, brut[2048 + 64]):
-                break
-            reprise()
-        else:
-            raise AssertionError(f"le niveau 3 n'est pas atteint : (niveau, salle) = {vu}")
+
+        def vu():
+            return (lire(e, symbole(modules, "level"), 1)[0], lire(e, symbole(modules, "VisScrn"), 1)[0])
+        assert e.tourner(100_000_000, lambda: vu() == (3, brut[2048 + 64])), f"le niveau 3 n'est pas atteint : (niveau, salle) = {vu()}"
         assert lire(e, symbole(modules, "level"), 1)[0] == 3
         assert lire(e, ro.DONNEES["blueprnt"], 64) == brut[:64]
         depart = brut[2048 + 64]
         assert lire(e, symbole(modules, "VisScrn"), 1)[0] == depart
-        reprise()
-        time.sleep(1.0)
-        arret()
+        e.tourner(3_000_000)
         fichier = io.fichier_salle(3, depart, data)
         assert e.lire_xram(io.X_SALLE, len(fichier)) == fichier           # les images de la salle de départ du niveau 3
     finally:
@@ -479,7 +464,7 @@ def test_aucune_ecriture_dans_les_commutateurs_de_l_apple(modules):
 
     def ecritures(dossier, nom):
         return [l for l in (dossier / f"{nom}.lst").read_text(encoding="utf-8").splitlines() if motif.search(l)]
-    assert ecritures(POP_NEO / "build/asm", "TOPCTRL"), "contrôle : le motif doit voir les écritures du code non corrigé"
+    assert ecritures(ro.POP_NEO / "build/asm", "TOPCTRL"), "contrôle : le motif doit voir les écritures du code non corrigé"
     for nom in modules:
         assert not ecritures(ro.SORTIE, nom), nom
     octets = modules["TOPCTRL"][1]
@@ -505,7 +490,6 @@ def test_prince_qui_tombe_au_bord_gauche_sans_trace(modules):
 def test_son_demande_joue_sur_le_psg(modules):
     """Un son ajouté à `soundtable` (ici 8 : message clignotant, premier ton 500/15) est joué par PLAYBACK à l'image suivante : voie A du PSG,
     période de `tools/sons_oric.py`, volume 12, mélangeur « tonalité seule » ; la table est ensuite vidée."""
-    import time
     import run_oric
     labs = {}
     ancien = ph.assembler
@@ -520,10 +504,10 @@ def test_son_demande_joue_sur_le_psg(modules):
     finally:
         ph.assembler = ancien
     try:
-        time.sleep(1.2)
         e.p.stdin.write("pause\n")
         e.p.stdin.flush()
         e.attendre("EVT stopped")
+        e.tourner(3_000_000)
         e.cmd(f"write {symbole(modules, 'soundtable'):X} 01 08")
         e.cmd(f"break {labs['snd_play']:X}")
         e.p.stdin.write("continue\n")
@@ -540,3 +524,29 @@ def test_son_demande_joue_sur_le_psg(modules):
         assert (psg["r7"], psg["r8"]) == ("7E", "0C")
     finally:
         e.p.terminate()
+
+
+# une scène par niveau (salles à pièces mobiles : herses, pics, planches, plaques, sorties), prise dans un balayage de 84 scènes
+SCENES = [(1, 5, 24, 255, (0, 0, 0), 55),
+          (2, 18, 22, 0, (7, 16, 2), 25),
+          (3, 5, 5, 255, (7, 16, 2), 25),
+          (4, 1, 13, 255, (5, 16, 2), 25),
+          (5, 7, 9, 255, (7, 16, 2), 40),
+          (6, 13, 18, 0, (7, 16, 2), 55),
+          (7, 7, 1, 0, (5, 16, 2), 40),
+          (8, 13, 1, 255, (0, 0, 0), 25),
+          (9, 5, 26, 255, (0, 0, 0), 25),
+          (10, 1, 23, 255, (0, 0, 0), 25),
+          (11, 24, 24, 0, (7, 16, 2), 55),
+          (12, 3, 26, 0, (7, 16, 2), 55),
+          (13, 5, 8, 255, (0, 0, 0), 55),
+          (14, 18, 22, 255, (5, 16, 2), 25)]
+
+
+@pytest.mark.parametrize("niveau,salle,bloc,face,touche,trames", SCENES)
+def test_l_ecran_compose_egale_le_redessin_complet(modules, niveau, salle, bloc, face, touche, trames):
+    """Après TRAMES images composées (compo.s), l'écran est celui d'un redessin complet, aux flammes des torches près."""
+    apres, complet, _, _, flammes = executer(modules, niveau, room.Data(), dessin=True, trames=trames, touche=touche, depart=(salle, bloc, face))
+    ecarts = [k for k in range(len(apres)) if apres[k] != complet[k]
+              and not any(x - 1 <= k % 40 <= x + 3 and y - 20 <= k // 40 <= y + 1 for x, y in flammes)]
+    assert not ecarts, (len(ecarts), ecarts[:10])

@@ -1,6 +1,5 @@
 """E6.4a : le SETINITIALS d'origine (SUBS, 6502 NMOS) prépare les 14 niveaux comme la réplique Python de Neo6502POP."""
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -9,17 +8,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 
-POP_NEO = Path.home() / "Projets/Neo6502POP"
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (POP_NEO / "build/asm/SUBS.asm").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou build/asm de Neo6502POP absent")
-if not _absent:
-    import relocate_oric as ro  # noqa: E402
-    sys.path.insert(0, str(POP_NEO / "tools"))
-    import popdata  # noqa: E402
-    from popdata import level as lvlmod  # noqa: E402
-    import roomtest_build as rb  # noqa: E402
+import relocate_oric as ro  # noqa: E402
+sys.path.insert(0, str(ro.POP_NEO / "tools"))
+import popdata  # noqa: E402
+from popdata import level as lvlmod  # noqa: E402
+import roomtest_build as rb  # noqa: E402
 
 
 @pytest.fixture(scope="module")

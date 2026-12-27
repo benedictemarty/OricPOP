@@ -1,6 +1,5 @@
 """E5 : chargement des fichiers d'une salle par la LOCI sous Phosphoric, puis rendu."""
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -9,12 +8,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (Path.home() / "Projets/Neo6502POP/tools").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou Neo6502POP absent")
-if not _absent:
-    import salle_oric as so  # noqa: E402
+import salle_oric as so  # noqa: E402
 
 COLS, LIGNES = 40, 192
 BUF_LST = 0x3400

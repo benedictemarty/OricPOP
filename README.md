@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.2.0` (le jeu démarre seul et se joue : déplacements, salles, combats, sons, changement de niveau, mort et reprise).
+Version : `0.3.0` (le jeu démarre seul et se joue : déplacements, salles, combats, sons, changement de niveau, mort et reprise).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
@@ -26,9 +26,10 @@ Aucune partie n'a été jouée du début à la fin : les essais automatiques cou
 
 ## Prérequis
 
-- Le projet `Neo6502POP`, construit (`build/asm`), avec son sous-module du code d'origine : `~/Projets/Neo6502POP`, ou la variable `POP_NEO` (que certains essais ignorent encore, US-014).
+- Le projet `Neo6502POP`, construit (`build/asm`), avec son sous-module du code d'origine : `~/Projets/Neo6502POP`, ou la variable `POP_NEO`.
 - Phosphoric (essayé avec la version 2.31.26), son outil `bin2tap` et la ROM de l'Atmos : `~/Projets/Phosphoric`, ou les variables `ORIC_EMU`, `BIN2TAP` et `ORIC_ROM`.
-- `64tass` (1.60), Python 3 (essayé avec 3.13), `pytest` et `Pillow`.
+- `64tass` (1.60), Python 3 (essayé avec 3.13), puis `pip install -r requirements.txt` (`pytest`, `Pillow`).
+- Sans ces outils, `make test` saute les essais concernés et dit ce qui manque.
 
 ## Lancer
 
@@ -45,11 +46,11 @@ Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main
 
 **Commandes** : flèches pour se déplacer, sauter et se baisser ; ESPACE est le bouton (agir, attaquer).
 
-**Cadence** : 12 images par seconde pour la logique du jeu. Avec un garde, un dessin sur deux est sauté : environ 6 images affichées par seconde. L'Oric n'a qu'un écran hires : un léger clignotement peut rester.
+**Cadence** : 12 images par seconde pour la logique du jeu. Quand une image prend trop de temps, son dessin est sauté : environ 10 images affichées par seconde avec un garde, 9 en combat (mesuré sous Phosphoric sur trois scènes). Chaque image est composée hors de l'écran ; l'Oric n'a qu'un écran hires, une coupure entre deux images peut donc se voir.
 
 ## Organisation
 
-- `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/boot.s` : chargeur ; `src/fin.s` : programme de fin.
+- `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/compo.s` : composition de l'écran ; `src/boot.s` : chargeur ; `src/fin.s` : programme de fin.
 - `tools/relocate_oric.py` : réadresse le code d'origine ; `tools/construire.py` : assemble le jeu et prépare la clé.
 - `docs/CARTE.md` : carte mémoire actuelle (générée) ; `docs/MOTEUR.md` : journal technique, étape par étape ; `docs/PLAN.md` : plan ; `docs/agile/` : vision, backlog, sprints.
 - `docs/AUDIT-NMOS.md`, `DESSIN.md`, `IMAGES.md`, `SALLE.md`, `LOCI.md` : une page par sujet. L'étude de faisabilité est dans `Neo6502POP`, `docs/ETUDE-ORIC.md`.

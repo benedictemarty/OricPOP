@@ -21,12 +21,12 @@ de gauche, bit 6 à 1 (octet de pixels hires).
 
 Usage : python3 tools/images_oric.py [SORTIE]   (écrit les 336 salles ; défaut : build/images)"""
 import functools
-import os
 import sys
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from neo import POP_NEO  # noqa: E402
 sys.path.insert(0, str(POP_NEO / "tools"))
 from popdata import imgtab, room  # noqa: E402
 

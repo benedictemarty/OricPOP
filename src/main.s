@@ -8,8 +8,6 @@ lv_niv = ADR_NIV                   ; niveau en cours (changement de niveau)
         .if DRAW && LIBS            ; partie 1 : bibliothèques, en $C000 (le harnais est assemblé à part, en HARNAIS)
         * = $C000
         .include "zp.s"
-PEEL_FIN = $EE88
-PREV_BASE = PREVBASE
         .include "hooks.s"
         .include "input_orig.s"
         .include "dessin.s"
@@ -17,8 +15,7 @@ PREV_BASE = PREVBASE
         .include "loci.s"
         .include "changesalle.s"
         .include "decor.s"
-        .include "peel.s"
-        .include "bandes.s"
+        .include "compo.s"
         .include "drawall.s"
         .include "cadence.s"
         .include "clavier.s"
@@ -30,8 +27,8 @@ LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le ha
         .endif
         .include "frame.s"
 fin_bibliotheques:
-        .cerror * > PREV_BASE, "bibliothèques trop longues : elles recouvrent la liste mid précédente"
-        * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
+        .cerror * > IMG_BUF, "bibliothèques trop longues : elles recouvrent le tampon d'image"
+        * = NIVEAU                   ; sons, message, changement de niveau
         .include "son.s"
         .include "erreur.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
@@ -158,12 +155,6 @@ redebut:
         sta oric_salle
         tax
         jsr charger_visible        ; images de la salle de départ
-        jsr cm_inval
-        lda #<PEELBASE             ; tampon des fonds sauvegardés
-        sta peel_base
-        lda #>PEELBASE
-        sta peel_base+1
-        jsr peel_init
         jsr POP_ZEROLSTS
         lda POP_VisScrn
         sta POP_SCRNUM

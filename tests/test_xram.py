@@ -9,11 +9,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import test_start as ts  # noqa: E402
-
-pytestmark = ts.pytestmark
-if not ts._absent:
-    from test_start import co, io, ph, ro, symbole  # noqa: E402
+from test_start import co, io, ph, ro, symbole  # noqa: E402
 
 
 def test_plan_de_la_xram_identique_dans_les_sources_et_les_outils():

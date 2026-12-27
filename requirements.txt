@@ -1,0 +1,3 @@
+# Essais et conversion des images (Python 3.13). Les autres outils sont listés dans le README.
+pytest
+Pillow

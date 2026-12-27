@@ -1,19 +1,18 @@
 """E7 : clavier de l'Oric. Le balayage de la matrice (VIA + PSG) voit les touches là où la table de la ROM Atmos les met,
 et `oric_input_map` en tire les entrées du jeu d'origine (kbdX, kbdY, BTN0)."""
 import re
-import shutil
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur")
 import phosphoric as ph  # noqa: E402
 
-pytestmark = pytest.mark.skipif(not (Path(ph.EMU).exists() and shutil.which("64tass")), reason="Phosphoric ou 64tass absent")
 ROM = Path(ph.ROM).read_bytes()
 TABLE = ROM[0xFF78 - 0xC000:0xFF78 - 0xC000 + 64]       # table des touches de l'Atmos : octet [colonne PSG][ligne VIA]
 
@@ -40,10 +39,11 @@ def test_balayage_voit_la_touche_ou_la_rom_la_met(touche, code):
         e.cmd(f"load-mem {b} 210")
         e.cmd(f"set PC {lab['debut']:X}")
         e.cmd("keys " + touche)
-        e.cmd("continue")
-        time.sleep(1.5)
-        e.cmd("pause")
-        vu = bytes.fromhex(e.cmd(f"read {lab['vu']:X} 8")[3:].replace(" ", ""))
+
+        def lu():
+            return bytes.fromhex(e.cmd(f"read {lab['vu']:X} 8")[3:].replace(" ", ""))
+        e.tourner(20_000_000, lambda: any(lu()))
+        vu = lu()
     finally:
         e.fin()
     g, p = position(code)

@@ -19,18 +19,19 @@ import tempfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from neo import POP_NEO  # noqa: E402
 SORTIE = RACINE / "build/oric/asm"
 
 VARS = 0x0400
 VARS_FIN = 0x0600
 HARNAIS = 0x0200       # programme principal (src/main.s) : page 2, assemblé à part des bibliothèques (248 octets au plus)
-IMG_BUF = 0xE714       # une image de personnage : 2 + 9 x 41 = 371 octets au plus
-PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
-PEEL_BASE = 0xE888     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
-PEEL_FIN = 0xEE88      # (1536 octets : deux moitiés de 768)
 NIVEAU = 0xEE88        # changement de niveau (src/main.s) : $EE88-$F067
 ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son.s) : +9 niveau relancé, +12 nouvelle partie
+# décor sans personnages, 192 lignes de 40 octets en trois zones (src/compo.s) : OMBRE1 suit les données d'origine, jusqu'à l'écran
+OMBRE2, OMBRE2_LIGNES = NIVEAU - 43 * 40, 43
+OMBRE3 = 0xFA30        # après AUTO : 36 lignes, jusqu'à $FFCF
+IMG_BUF = OMBRE2 - 372 # une image de personnage : 2 + 9 x 41 = 371 octets au plus
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -94,7 +95,11 @@ MODULES = {nom: (sym, _ADR[sym]) for nom, sym in ORDRE}
 DONNEES = {sym: _ADR[sym] for sym, _ in ZONES if sym != "salle0"}
 DONNEES.update({n: _ADR[n] for n in STUB_DECALAGES})
 STUBS = {n: _ADR[n] for n in STUB_DECALAGES}
-PREV_BASE = IMG_BUF - PREV_TAILLE
+OMBRE1 = FIN_BAS
+OMBRE1_LIGNES = (0xA000 - OMBRE1) // 40
+OMBRE3_LIGNES = 192 - OMBRE1_LIGNES - OMBRE2_LIGNES
+DEFINITIONS = {"HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
+               "OMBRE3": OMBRE3}      # adresses passées à l'assembleur (-D) : définies ici seulement
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
 

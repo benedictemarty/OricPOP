@@ -527,3 +527,46 @@ la XRAM de la LOCI (64 Ko), lue par RW0 :
 - Plus aucune image retirée du fichier d'une salle trop grosse (niveau 9, salle 5).
 - Gain de temps sous Phosphoric : 4 à 6 % seulement, car l'émulateur ouvre les fichiers instantanément. Sur un vrai Oric, le coût des ouvertures évitées n'est pas connu.
 - Tests : `tests/test_xram.py` (plan, marque, aucune ouverture de fichier pendant 60 images du jeu, XRAM recouverte puis relue).
+
+### E14-2 : l'écran composé hors écran (US-015)
+
+`src/compo.s` remplace `peel.s` (fonds sauvegardés) et `bandes.s` (redessin par bandes de 6 lignes), supprimés. Avant, chaque personnage était effacé, son fond sauvegardé, puis
+redessiné, jusqu'à trois passages sur les mêmes octets, avec environ 250 cycles perdus par ligne.
+
+- **Le décor seul est gardé en RAM** (192 lignes de 40 octets, en trois zones, tables `olo` et `ohi`) : c'est la place libérée par E14-1. Essuyages, images de fond et images
+  définitives y sont dessinés, hors de l'écran, par les mêmes `decor.s` et `lay.s` : `vers_ombre` et `vers_ecran` changent leurs adresses de lignes.
+- **Zones à refaire** : place d'avant et place actuelle de chaque personnage qui a changé, et décor changé qui les touche. Les zones qui se touchent sont réunies ; un personnage
+  identique à l'image précédente, et dont rien n'approche, n'est pas redessiné. Le décor changé loin des personnages est recopié tel quel.
+- **Dessin** : dans une zone, les lignes sont prises par tranches où les personnages présents sont les mêmes, et les personnages par groupes qui se touchent. Un personnage seul va du décor
+  à l'écran en un passage ; dans un groupe, la ligne passe par un tampon de 40 octets. Chaque octet d'écran est écrit une fois, dans son état final : plus de clignotement par effacement.
+- Les pixels sont lus directement dans la XRAM (RW0), à reculons pour une image retournée (pas de -1) : plus de copie de l'image en RAM. Seuls les modes ET et STA passent encore par `lay`.
+- Les avant-plans sont redessinés seulement s'ils touchent ce qui vient d'être refait (`bd_filtre`).
+- Si le décor change (herse, planche), ses avant-plans sont aussi dessinés dans le décor en RAM ; les flammes de torche, qui changent à chaque image, en sont dispensées.
+
+Mesures sous Phosphoric (`tools/mesure_trames.py`, sans cadence, durée médiane d'une image en cycles ; le budget à 12 images par seconde est de 83 332) :
+
+| Scène | 0.2.0 | E14-1 | E14-2 | dont logique d'origine |
+|---|---|---|---|---|
+| niveau 1, salle 3, course vers le garde | 121 046 | 115 946 | 77 000 | 38 700 |
+| niveau 2, salle 4, combat | 173 187 | 167 318 | 103 817 | 41 681 |
+| niveau 1, début, course | 91 226 | 86 114 | 59 088 | 29 931 |
+
+À la cadence du jeu, sur 120 images (changements de salle compris) :
+
+| Scène | Images affichées par seconde | Images de logique par seconde |
+|---|---|---|
+| niveau 1, salle 3 | 6,5 -> 10,2 | 9,7 -> 11,1 |
+| niveau 2, salle 4 | 8,1 -> 9,2 | 9,4 -> 10,9 |
+| niveau 1, début | 9,0 -> 10,7 | 10,4 -> 11,1 |
+
+- **Contrôle** : 84 scènes sur les 14 niveaux, écran composé comparé à un redessin complet : 76 identiques aux flammes près. Les 8 autres diffèrent sur des pièces mobiles (herse, porte de sortie,
+  planche), des bouts de flamme et un morceau de frise. Les mêmes scènes différaient déjà en 0.2.0 : le nouveau dessin n'en est pas la cause. L'origine n'est pas établie (US-019).
+- Limites : 6 personnages au plus par image, les suivants sont ignorés ; l'ombre (mode XOR) reste dessinée en OU ; le combat dépasse encore le budget, donc des dessins sont sautés.
+- Tests : `tests/test_compo.py`, et une scène du balayage par niveau dans `tests/test_start.py`.
+
+### E14-3 : essais reproductibles (US-014)
+
+- `tools/neo.py` est le seul endroit qui situe Neo6502POP (`POP_NEO`). Vérifié en lançant toute la suite avec un `HOME` vide et les emplacements donnés par les variables.
+- `tests/outils.py` : `exiger("emulateur", "neo", "bin2tap")` saute un fichier d'essais en disant ce qui manque, au lieu d'échouer à l'import.
+- `Emu.tourner(cycles, condition)` remplace les `time.sleep` des essais : l'attente se compte en cycles émulés, pas selon la vitesse de la machine.
+- `requirements.txt` : pytest et Pillow. La clé est réécrite dès que le contenu d'un fichier change (`construire.ecrire`, E14-1).

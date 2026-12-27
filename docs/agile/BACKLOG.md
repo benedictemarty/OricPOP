@@ -14,11 +14,13 @@
 | US-010 | Sauvegarde : dépôt distant privé, étiquettes de version ; droits à clarifier avant toute publication | P1 | E13 | fait (dépôt GitHub privé, étiquette `v0.1.0`) ; droits toujours à clarifier avant toute publication |
 | US-011 | Sortir le jeu des tests : `src/main.s` (boucle, début de niveau) et `tools/construire.py`, utilisés par les tests | P1 | E13 | fait (binaire identique à l'octet près) |
 | US-012 | Documents à jour : README, sprints, version ; carte mémoire actuelle séparée de l'historique de `MOTEUR.md` | P1 | E13 | fait (version 0.2.0, `docs/CARTE.md` générée) |
-| US-013 | Mémoire : code inutilisé retiré (`charger_salle` et listes `.LST` : fait avec US-009), adresses définies à un seul endroit (taille réelle des blocs : fait avec US-012), modules à la demande | P2 | E14 | à faire |
-| US-014 | Tests reproductibles : `POP_NEO` respecté partout, dépendances listées, `test_boot`, `test_fin` et `test_carte` sautés sans les outils, moins de `time.sleep`, images de la clé régénérées quand le convertisseur change | P2 | E14 | à faire |
-| US-015 | Fluidité avec un garde (environ 6 images affichées par seconde) : cache d'images en RAM ; dépend de US-013 | P2 | E14 | à faire |
+| US-013 | Mémoire : code inutilisé retiré, adresses définies à un seul endroit, images du jeu dans la XRAM de la LOCI | P2 | E14 | fait (4,5 Ko libérés, réemployés par US-015 ; modules à la demande reportés à US-017) |
+| US-014 | Tests reproductibles : `POP_NEO` respecté partout, dépendances listées, `test_boot`, `test_fin` et `test_carte` sautés sans les outils, moins de `time.sleep`, images de la clé régénérées quand le convertisseur change | P2 | E14 | fait (vérifié avec un autre `HOME`, puis sans les outils) |
+| US-015 | Fluidité avec un garde (6,5 images affichées par seconde en 0.2.0) : décor en RAM, écran composé hors écran | P2 | E14 | fait (10,2 images par seconde avec un garde, 9,2 en combat) |
 | US-016 | Fidélité des niveaux : sorties des niveaux 6 (chute) et 12 (salle 23), force maximale gardée au niveau suivant et après la mort, limite de temps | P2 | E15 | à faire |
-| US-017 | Jeu complet : écran titre, messages (« Press button to continue »), musique, passage du niveau 14 à `FIN.TAP` | P3 | E15 | à faire |
+| US-017 | Jeu complet : écran titre, messages (« Press button to continue »), musique, passage du niveau 14 à `FIN.TAP` ; demande des modules chargés à la demande (1,2 Ko libre) | P3 | E15 | à faire |
 | US-018 | Essai sur un Oric réel avec LOCI | P3 | E15 | à faire (matériel non disponible) |
+| US-019 | Écrans incrémentaux : trouver pourquoi 8 scènes sur 84 diffèrent d'un redessin complet sur des pièces mobiles (déjà le cas en 0.2.0) ; comparer au jeu d'origine | P2 | E15 | à faire |
+| US-020 | Logique d'origine : 30 000 à 42 000 cycles par image, désormais le premier coût avec un garde ; alléger `CTRLSUBS` (lecture des blocs), `CALCBLUE`, `getobjid1` | P2 | E15 | à faire |
 
-Sprints : 1 (US-001 à US-003), 2 (US-004 à US-007, puis E8 à E12), 3 (stabilisation, US-008 à US-012) : terminés. Sprint suivant proposé : E14 (US-013 à US-015), car la mémoire bloque toute nouvelle fonction.
+Sprints : 1 (US-001 à US-003), 2 (US-004 à US-007, puis E8 à E12), 3 (stabilisation, US-008 à US-012), 4 (mémoire, essais, fluidité, US-013 à US-015) : terminés. Sprint suivant proposé : E15, en commençant par US-016 et US-019.

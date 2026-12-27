@@ -8,7 +8,9 @@ import sys
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-SOURCE = Path.home() / "Projets/Neo6502POP/build/asm/SPECIALK.asm"
+sys.path.insert(0, str(RACINE / "tools"))
+from neo import POP_NEO  # noqa: E402
+SOURCE = POP_NEO / "build/asm/SPECIALK.asm"
 SORTIE = RACINE / "src/input_orig.s"
 ROUTINES = ("FACEJSTK", "SAVESELECT", "LOADSELECT", "SAVEDESEL", "LOADDESEL", "INITINPUT", "CLRJSTK")
 VARIABLES = ("clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL")

@@ -9,6 +9,8 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import carte_oric as ca  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 
@@ -63,7 +65,8 @@ def test_equivalences_non_portees():
     assert vues - connues == NON_PORTEES
 
 
-def test_places_pour_les_personnages(modules):
-    """Les fonds sauvegardés sous les personnages : au moins deux rectangles de prince (au plus 10 x 41 octets)."""
-    assert ro.PEEL_FIN - ro.PEEL_BASE >= 2 * 10 * 41      # un prince et un garde
-    assert ro.FIN_BAS <= 0x9000         # zone libre (Emu.lire_xram y place son programme)
+def test_le_decor_en_ram_a_ses_192_lignes():
+    """Trois zones (compo.s, omb_adr) : assez de lignes en tout, et chacune dans la RAM."""
+    assert ro.OMBRE1_LIGNES + ro.OMBRE2_LIGNES + ro.OMBRE3_LIGNES == 192
+    assert ro.OMBRE1 + 40 * ro.OMBRE1_LIGNES <= 0xA000 and ro.OMBRE3 + 40 * ro.OMBRE3_LIGNES <= 0xFFF0
+    assert ro.FIN_BAS <= 0x9000         # au-dessus : écran et décor en RAM seulement (Emu.lire_xram y place son programme)

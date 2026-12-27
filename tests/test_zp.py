@@ -1,7 +1,6 @@
 """E6.3 : la HAL laisse la page zéro du code d'origine intacte, quelles que soient ses valeurs."""
 import random
 import re
-import shutil
 import struct
 import sys
 import tempfile
@@ -12,14 +11,13 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (Path.home() / "Projets/Neo6502POP/tools").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou Neo6502POP absent")
-if not _absent:
-    import images_oric as io  # noqa: E402
-    import salle_oric as so  # noqa: E402
-    from test_lay import oracle  # noqa: E402
+import images_oric as io  # noqa: E402
+import salle_oric as so  # noqa: E402
+from test_lay import oracle  # noqa: E402
 
 COLS, LIGNES = 40, 192
 PERSOS = [("IMG.CHTAB1", 39, 12, 188, 1, 4), ("IMG.CHTAB1", 12, 30, 150, 4, 4 | 0x80)]

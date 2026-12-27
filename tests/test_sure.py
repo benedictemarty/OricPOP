@@ -1,6 +1,5 @@
 """E6.1 : le SURE d'origine (code 6502 NMOS réadressé) s'exécute sous Phosphoric et produit les listes de la référence."""
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -9,16 +8,14 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 
-POP_NEO = Path.home() / "Projets/Neo6502POP"
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (POP_NEO / "build/asm/FRAMEADV.asm").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou build/asm de Neo6502POP absent")
-if not _absent:
-    import relocate_oric as ro  # noqa: E402
-    sys.path.insert(0, str(POP_NEO / "tools"))
-    from popdata import level as lvlmod, room  # noqa: E402
-    import roomtest_build as rb  # noqa: E402
+import relocate_oric as ro  # noqa: E402
+sys.path.insert(0, str(ro.POP_NEO / "tools"))
+from popdata import level as lvlmod, room  # noqa: E402
+import roomtest_build as rb  # noqa: E402
 
 SYMBOLES = ["VisScrn", "SCRNUM", "level", "BGset1", "KidScrn", "bgX", "bgY", "bgIMG", "bgOP", "fgX", "fgY", "fgIMG",
             "fgOP", "midX", "midY", "midIMG", "midOP", "midOFF", "maxback", "maxfore", "maxmid"]

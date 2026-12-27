@@ -2,7 +2,7 @@
 ; Dessine à la colonne LY_X avec un décalage LY_SH de 0 à 5 pixels, par tables, comme src/dessin.s, et gère
 ; ce que les personnages exigent : modes ET, OU, STA, MASQUE, image retournée, découpe de l'écran.
 ;
-; Entrée (voir zp.s) : LY_IMG, LY_LARG, LY_HAUT, LY_X, LY_Y (ligne du bas), LY_SH, LY_OP (bit 7 : retournée ; bit 6 : l'image est déjà la variante retournée),
+; Entrée (voir zp.s) : LY_IMG, LY_LARG, LY_HAUT, LY_X, LY_Y (ligne du bas), LY_SH, LY_OP (bit 7 : retournée),
 ;                      LY_CL, LY_CR (colonnes [CL, CR)), LY_CU, LY_CD (lignes [CU, CD)).
 ; Sémantique par octet d'écran S, octet décalé V (6 pixels + bit 6), zone couverte A (les pixels que l'image
 ; occupe : tout l'octet au milieu, partie décalée aux deux bouts) :
@@ -118,18 +118,9 @@ lay_ye: sec
 lay_rien:
         rts
 lay_n:  sta LY_N
-        ldx LY_K            ; LY_DST = adresse écran de la ligne ys + XB (signé) : base de l'indice k
-        lda LY_XB
-        clc
-        adc ylo,x
-        sta LY_DST
-        lda yhi,x
-        ldy LY_XB
-        bpl +
-        adc #$FF            ; XB < 0 : extension de signe
-        jmp ++
-+       adc #0
-+       sta LY_DST+1
+        lda LY_K
+        sta LY_YT           ; ligne suivante
+        jsr ly_adr
         lda LY_IMG          ; ligne source r0 : IMG + r0 * largeur
         sta LY_ROW
         lda LY_IMG+1
@@ -150,10 +141,8 @@ lay_lig:
         sta LY_SRC
         lda LY_ROW+1
         sta LY_SRC+1
-        lda LY_OP           ; bit 7 sans bit 6 : image à retourner ici (avec le bit 6 : variante retournée lue sur la clé)
-        and #$C0
-        cmp #$80
-        beq lay_rv
+        lda LY_OP           ; image à retourner
+        bmi lay_rv
         jmp lay_ok
 lay_rv: ldy LY_LARG         ; tampon : octets en ordre inverse, bits inversés
         ldx #0
@@ -208,16 +197,27 @@ lay_nt: lda LY_ROW          ; ligne suivante
         sta LY_ROW
         bcc +
         inc LY_ROW+1
-+       clc
-        lda LY_DST
-        adc #LIGNE
-        sta LY_DST
-        bcc +
-        inc LY_DST+1
 +       dec LY_N
-        beq lay_pret
+        beq +
+        jsr ly_adr
         jmp lay_lig
-lay_pret:
++       rts
+
+; LY_DST = adresse de la ligne LY_YT + XB (signé) : base de l'indice k ; passe à la ligne suivante. À l'écran, ou dans le décor en RAM
+; (opérandes ly_l et ly_h, patchés par compo.s).
+ly_adr: ldx LY_YT
+        inc LY_YT
+        lda LY_XB
+        clc
+ly_l:   adc ylo,x
+        sta LY_DST
+ly_h:   lda yhi,x
+        ldy LY_XB
+        bpl +
+        adc #$FF            ; XB < 0 : extension de signe
+        jmp ++
++       adc #0
++       sta LY_DST+1
         rts
 
 ; Un octet d'écran, colonne LY_K, par la voie générale (modes et zone couverte). Met à jour LY_RET, avance LY_K.

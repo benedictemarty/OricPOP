@@ -28,7 +28,7 @@ X_SALLE  = $8400
 X_GARDE  = $9C00
 X_TMP    = $B400
         .weak
-IMG_BUF = $E714             ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
+IMG_BUF = $E65C             ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)
         .endweak
 
 ; Écrit le nom 1:/POP/NNSS.BIN dans l_nom : A = NN (niveau), X = SS (salle).
@@ -242,7 +242,7 @@ lr_d:   sta $FFFF,y
         rts
 
 gset:   .byte 1             ; jeu d'images de l'adversaire (POP/00CC.BIN), selon le niveau
-ci_dst: .word IMG_BUF       ; destination de charger_image (IMG_BUF, ou un emplacement d'image de bandes.s)
+ci_dst: .word IMG_BUF       ; destination de charger_image (IMG_BUF)
 x_pg:   .byte >X_PERSO, >(X_PERSO + $200), >(X_PERSO + $400), >X_GARDE, >(X_PERSO + $600), >(X_PERSO + $700), >(X_PERSO + $800) ; répertoire de chaque table
         .byte >X_SALLE, >(X_SALLE + $200)                 ; 7 et 8 : décor (images décalées de la liste mid)
 

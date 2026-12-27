@@ -64,5 +64,5 @@ def test_le_jeu_ne_depend_pas_des_essais():
 
 def test_plan_and_agile_documents_exist():
     for rel in ("docs/PLAN.md", "docs/agile/VISION.md", "docs/agile/BACKLOG.md", "docs/agile/DEFINITION_OF_DONE.md",
-                "docs/agile/SPRINT-01.md", "docs/agile/SPRINT-02.md", "docs/agile/SPRINT-03.md", "docs/CARTE.md"):
+                "docs/agile/SPRINT-01.md", "docs/agile/SPRINT-02.md", "docs/agile/SPRINT-03.md", "docs/agile/SPRINT-04.md", "docs/CARTE.md"):
         assert (ROOT / rel).is_file(), rel

@@ -1,5 +1,4 @@
 """US-003 : convertisseur d'images au format C, un fichier par salle."""
-import os
 import sys
 from pathlib import Path
 
@@ -7,7 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
+from neo import POP_NEO  # noqa: E402
 pytestmark = pytest.mark.skipif(not (POP_NEO / "tools/popdata").exists(), reason="Neo6502POP absent")
 if (POP_NEO / "tools/popdata").exists():
     import images_oric as io  # noqa: E402

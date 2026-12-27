@@ -92,7 +92,7 @@ def definitions(niveau=1, jeu=True, dessin=True, trames=0, cadence=0, touche=(0,
     """Les paramètres d'assemblage (-D) de src/main.s."""
     defs = {"LEVELNO": niveau, "BGSET": room.Data().bgset1[niveau], "DRAW": int(dessin), "RUN": int(jeu),
             "FRAMES": trames, "PACE": cadence, "KEYCOL": touche[0], "KEYBIT": touche[1], "KEYAFTER": touche[2],
-            "PEELBASE": ro.PEEL_BASE, "PREVBASE": ro.PREV_BASE, "HARNAIS": ro.HARNAIS}
+            **ro.DEFINITIONS}
     return [f"{n}={v}" for n, v in defs.items()]
 
 

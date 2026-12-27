@@ -31,11 +31,11 @@ def blocs(modules):
           ("`textline`", ro.DONNEES["textline"], 40),
           ("remplacements `rts` des modules non portés", ro.DONNEES["stubs"], ro.STUBS_TAILLE),
           ("bibliothèques de l'Oric", ro.HAL, lab["fin_bibliotheques"] - ro.HAL),
-          ("liste mid précédente", ro.PREV_BASE, ro.PREV_TAILLE),
-          ("tampon d'une image de personnage", lab["IMG_BUF"], 372),
-          ("fonds sauvegardés (peel)", ro.PEEL_BASE, ro.PEEL_FIN - ro.PEEL_BASE),
-          ("sons, message, changement de niveau", ro.NIVEAU, lab["fin_niveau"] - ro.NIVEAU),
-          ("emplacements d'images (SLOTS)", lab["SLOTS"], 4 * 0x160)]
+          ("tampon d'une image de personnage", ro.IMG_BUF, 372),
+          (f"décor sans personnages, lignes 0 à {ro.OMBRE1_LIGNES - 1}", ro.OMBRE1, 40 * ro.OMBRE1_LIGNES),
+          (f"décor, lignes {ro.OMBRE1_LIGNES} à {ro.OMBRE1_LIGNES + ro.OMBRE2_LIGNES - 1}", ro.OMBRE2, 40 * ro.OMBRE2_LIGNES),
+          (f"décor, lignes {192 - ro.OMBRE3_LIGNES} à 191", ro.OMBRE3, 40 * ro.OMBRE3_LIGNES),
+          ("sons, message, changement de niveau", ro.NIVEAU, lab["fin_niveau"] - ro.NIVEAU)]
     return sorted(b, key=lambda x: x[1])
 
 

@@ -1,5 +1,5 @@
-; Harnais E6.4c-3 : oric_drawall sur des listes d'origine synthétiques (bg et fg vides, mid et wipe choisis par le test),
-; sans le code d'origine du jeu. Symboles POP_* : tableaux de 64 octets à partir de $4100, voir test_peel.py.
+; Harnais : oric_drawall sur des listes d'origine synthétiques (bg et fg vides, mid et wipe choisis par le test),
+; sans le code d'origine du jeu. Symboles POP_* : tableaux de 64 octets à partir de $4100, voir test_compo.py.
         .cpu "6502"
         .include "../src/zp.s"
         .include "symboles.inc"
@@ -14,8 +14,6 @@ POP_JSTKY = $66
 POP_btn = $67
 POP_clrSEL = $68
 POP_clrDESEL = $69
-PEEL_FIN = $F060
-PREV_BASE = $9F50
 
         * = $C000
         .include "../src/hooks.s"
@@ -24,8 +22,7 @@ PREV_BASE = $9F50
         .include "../src/lay.s"
         .include "../src/loci.s"
         .include "../src/decor.s"
-        .include "../src/peel.s"
-        .include "../src/bandes.s"
+        .include "../src/compo.s"
         .include "../src/cadence.s"
         .include "../src/drawall.s"
 
@@ -36,11 +33,7 @@ debut:  sei
         txs
         lda #$80
         sta $0314
-        lda #<PEELBASE
-        sta peel_base
-        lda #>PEELBASE
-        sta peel_base+1
-        jsr peel_init
+        jsr ecran_ombre
         lda #0                      ; personnages communs : POP/0000.BIN de la clé
         tax
         jsr nom_salle
@@ -48,4 +41,25 @@ debut:  sei
         jsr x_lire
 rep:    jsr oric_drawall
 fin:    jmp fin
+
+; L'écran préparé par le test devient le décor.
+ecran_ombre:
+        ldx #0
+-       lda olo,x
+        sta D_DST
+        lda ohi,x
+        sta D_DST+1
+        lda ylo,x
+        sta D_SRC
+        lda yhi,x
+        sta D_SRC+1
+        ldy #39
+e_o:    lda (D_SRC),y
+        sta (D_DST),y
+        dey
+        bpl e_o
+        inx
+        cpx #192
+        bne -
+        rts
 

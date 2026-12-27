@@ -2,7 +2,7 @@
 """Pilotage de Phosphoric en mode --control pour les tests : assemblage 64tass, chargement en RAM,
 points d'arrêt, cycles et lecture mémoire. Les cycles sont ceux de l'émulateur.
 Variables : ORIC_EMU (exécutable Phosphoric), ORIC_ROM (ROM Atmos)."""
-import os, re, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 EMU = os.environ.get("ORIC_EMU", str(Path.home() / "Projets/Phosphoric/phosphoric"))
@@ -53,8 +53,23 @@ class Emu:
     def cycles(self):
         return int(re.search(r"cycles=(\d+)", self.cmd("regs")).group(1))
 
+    def tourner(self, cycles, jusqua=None):
+        """Reprend le programme (arrêté) pour CYCLES cycles au moins, puis l'arrête : la durée ne dépend pas de la vitesse de la machine.
+        JUSQUA : condition vérifiée régulièrement, émulateur arrêté ; rend True dès qu'elle est vraie, False si elle ne l'a jamais été."""
+        fin = self.cycles() + cycles
+        while True:
+            self.cmd("continue")
+            time.sleep(0.02)
+            self.p.stdin.write("pause\n")
+            self.p.stdin.flush()
+            self.attendre("EVT stopped")
+            if jusqua is not None and jusqua():
+                return True
+            if self.cycles() >= fin:
+                return jusqua is None
+
     def lire_xram(self, adresse, n):
-        """N octets de la XRAM de la LOCI (l'émulateur ne la montre pas : un petit programme en $9000, zone libre du jeu, la recopie en
+        """N octets de la XRAM de la LOCI (l'émulateur ne la montre pas : un petit programme en $9000, sur le décor en RAM, la recopie en
         $9100 page par page). Le programme en cours est abandonné : à n'utiliser qu'en fin d'essai, émulateur arrêté."""
         with tempfile.TemporaryDirectory(prefix="xram-") as d:
             code, sortie = Path(d) / "xram.bin", b""
@@ -78,7 +93,10 @@ class Emu:
         self.p.wait(timeout=10)
 
 
-NOMS_BIBLIOTHEQUES = ("oda_wcomp", "cmp_frame", "cf_ok", "cf_z", "cm_store", "peel_tab", "peel_free", "cm_s", "cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "cm_slot", "en_st", "cm_pk", "cm_pv", "peel_n", "cm_k", "sl_chg", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "peel_save", "lay", "om_perso", "om_param", "oda_wp", "oda_bg", "oda_f0", "oda_apres_mid", "peel_restore", "oric_drawall", "oric_frame", "oric_redessin", "oric_input", "oric_input_map", "peel_init", "peel_base", "kb_mat", "gset", "cm_inval", "charger_visible", "charger_persos", "nom_salle", "L_PTR", "rn_niveau", "rn_relance", "tb_bg", "tb_gs")
+NOMS_BIBLIOTHEQUES = ("cad_d", "cad_dh", "cad_sk", "cad_w", "charger_image", "oric_salle", "of_fast", "oric_cadence", "oric_cadence_init", "lay",
+                      "oda_core", "oda_pe", "oda_fg", "cp_zones", "cp_rendre", "cp_ligne", "oric_drawall", "oric_frame", "oric_redessin", "oric_input",
+                      "oric_input_map", "kb_mat", "gset", "charger_visible", "charger_persos", "nom_salle", "L_PTR", "rn_niveau", "rn_relance",
+                      "tb_bg", "tb_gs")
 
 
 def assembler_en_deux(src, defs, include, dessin):

@@ -8,11 +8,13 @@ catégorie, les instructions à réécrire, avec leur adresse et leur ligne sour
 
 Usage : python3 tools/audit_nmos.py [--json] [répertoire des .lst]   (défaut : $POP_NEO/build/asm)"""
 import json
-import os
 import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from neo import POP_NEO  # noqa: E402
 
 LIGNE = re.compile(r"^\.([0-9a-f]{4})\t((?:[0-9a-f]{2} ?)+)\t+(\w+)([^\t]*)\t(.*)$")
 
@@ -132,7 +134,7 @@ def rapport(repertoire):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--json"]
-    rep = args[0] if args else Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP")) / "build/asm"
+    rep = args[0] if args else POP_NEO / "build/asm"
     texte, resultat, totaux = rapport(rep)
     if "--json" in sys.argv:
         print(json.dumps({m: {c: len(v) for c, v in cats.items()} for m, cats in resultat.items()}, indent=1))

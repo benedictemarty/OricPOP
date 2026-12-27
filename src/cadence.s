@@ -1,7 +1,7 @@
 ; E7-2 : cadence du jeu, 12 images par seconde (83 332 cycles à 1 MHz ; quand le dessin dépasse le budget, frame.s saute un dessin sur deux et le retard est rattrapé), par le temporisateur T2 du VIA 6522, sans interruption.
 ; T2 décompte librement (de $FFFF vers 0, puis il repart de $FFFF : son drapeau reste levé après le premier passage par 0).
 ; `oric_cadence_init` le lance au début de l'image ; `oric_cadence`, en fin d'image, en déduit le travail W de l'image
-; (65 535 - compteur, + 65 536 par passage de T2 par 0, comptés par oric_tick dans la boucle des bandes puis ici avec le drapeau), attend ce qui manque pour atteindre
+; (65 535 - compteur, + 65 536 par passage de T2 par 0, comptés par oric_tick pendant la composition de l'écran puis ici avec le drapeau), attend ce qui manque pour atteindre
 ; 83 332 - CAD_K cycles (en une ou deux attentes de T2 en mode chronomètre), puis relance T2 pour l'image suivante.
 ; Un travail plus long que la période n'est pas rattrapé (pas d'attente).
 

@@ -7,7 +7,7 @@ de leur époque.
 | Adresses | Octets | Contenu | Libres ensuite |
 |---|---|---|---|
 | `$0000-$00FF` | 256 | page zéro d'origine ; `$C0-$FF` partagés avec les bibliothèques (`src/zp.s`) | |
-| `$0200-$02DD` | 222 | programme principal (`src/main.s`) | 26 |
+| `$0200-$02CD` | 206 | programme principal (`src/main.s`) | 42 |
 | `$02F8-$02F8` | 1 | niveau en cours | 7 |
 | `$0300-$03FF` | 256 | registres : VIA, LOCI (`$03A4-$03B7`), overlay (`$0314`) | |
 | `$0400-$05FF` | 512 | variables d'origine de `$200-$3FF` |  |
@@ -29,15 +29,15 @@ de leur époque.
 | `$8A00-$8B35` | 310 | `redbufs` | 202 |
 | `$8C00-$8CF5` | 246 | `mobtables` et `savedgame` | 10 |
 | `$8D00-$8D27` | 40 | `textline` | 8 |
-| `$8D30-$8E4F` | 288 | remplacements `rts` des modules non portés | 4528 |
+| `$8D30-$8E4F` | 288 | remplacements `rts` des modules non portés |  |
+| `$8E50-$9FF7` | 4520 | décor sans personnages, lignes 0 à 112 | 8 |
 | `$A000-$BFFF` | 8192 | écran hires, lignes de texte du bas | |
-| `$C000-$E669` | 9834 | bibliothèques de l'Oric | 114 |
-| `$E6DC-$E713` | 56 | liste mid précédente |  |
-| `$E714-$E887` | 372 | tampon d'une image de personnage |  |
-| `$E888-$EE87` | 1536 | fonds sauvegardés (peel) |  |
+| `$C000-$E3A1` | 9122 | bibliothèques de l'Oric | 698 |
+| `$E65C-$E7CF` | 372 | tampon d'une image de personnage |  |
+| `$E7D0-$EE87` | 1720 | décor, lignes 113 à 155 |  |
 | `$EE88-$F057` | 464 | sons, message, changement de niveau | 16 |
 | `$F068-$FA28` | 2497 | AUTO (code d'origine) | 7 |
-| `$FA30-$FFAF` | 1408 | emplacements d'images (SLOTS) | 64 |
+| `$FA30-$FFCF` | 1440 | décor, lignes 156 à 191 | 32 |
 | `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |
 
-Total libre : 5155 octets, en petits morceaux. La pile est en `$0100-$01FF`.
+Total libre : 1203 octets, en petits morceaux. La pile est en `$0100-$01FF`.

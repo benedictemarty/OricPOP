@@ -1,12 +1,13 @@
 """E11 : le jeu démarre seul depuis POP.TAP (chargeur src/boot.s + POP/BOOT.BIN sur la clé), sans run_oric.py."""
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo", "bin2tap")
 import boot_oric as bo  # noqa: E402
 import run_oric as rr  # noqa: E402
 
@@ -31,15 +32,7 @@ def test_boot_bin_absent_message_puis_demarrage():
         return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
 
     def attendre(condition):
-        for _ in range(40):
-            e.cmd("continue")
-            time.sleep(0.3)
-            e.p.stdin.write("pause\n")
-            e.p.stdin.flush()
-            e.attendre("EVT stopped")
-            if condition():
-                return True
-        return False
+        return e.tourner(120_000_000, condition)
     try:
         assert attendre(lambda: lire(0xBB80 + 12 * 40, 22) == b"\x01CLE USB ILLISIBLE : N")
         assert lire(0xBFDF, 1) != bytes((30,))
@@ -60,11 +53,10 @@ def test_le_jeu_demarre_seul_depuis_le_tap(tmp_path):
                    check=True, capture_output=True, timeout=300)
     e = rr.lancer(1, capture=str(ref), fenetre=False)
     try:
-        for _ in range(600):     # l'émulateur piloté ne s'arrête pas seul après la capture
-            if ref.exists() and ref.stat().st_size > 0:
-                break
-            time.sleep(0.5)
-        time.sleep(1)
+        e.p.stdin.write("pause\n")
+        e.p.stdin.flush()
+        e.attendre("EVT stopped")
+        e.tourner(7_000_000)       # la capture est faite à 6 000 000 de cycles
     finally:
         e.p.terminate()
     d = ImageChops.difference(Image.open(boot).convert("RGB"), Image.open(ref).convert("RGB")).getbbox()

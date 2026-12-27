@@ -1,5 +1,4 @@
 """US-001 : audit NMOS du code d'origine."""
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -10,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import audit_nmos as a  # noqa: E402
 
-POP_NEO = Path(os.environ.get("POP_NEO", Path.home() / "Projets/Neo6502POP"))
+from neo import POP_NEO  # noqa: E402
 ASM = POP_NEO / "build/asm"
 reel = pytest.mark.skipif(not list(ASM.glob("*.lst")), reason="listings de Neo6502POP absents (make build)")
 

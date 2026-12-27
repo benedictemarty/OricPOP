@@ -31,8 +31,8 @@ Après E7 seulement : changement de salle, garde et combat, son AY, écran titre
 | E10 | combat, changement de niveau, sons | fait |
 | E11, E12 | démarrage depuis `POP.TAP`, programme de fin | fait |
 | E13 | stabilisation (US-008 à US-012) | fait |
-| E14 | mémoire, essais reproductibles, fluidité (US-013 à US-015) | à faire |
-| E15 | fidélité des niveaux, jeu complet, matériel réel (US-016 à US-018) | à faire |
+| E14 | mémoire, essais reproductibles, fluidité (US-013 à US-015) | fait |
+| E15 | fidélité des niveaux, jeu complet, matériel réel (US-016 à US-020) | à faire |
 
 ## Risques
 - Budget de cycles en combat (une passe obligatoire) ; son et écarts NMOS non comptés.

@@ -1,7 +1,6 @@
-"""E6.4c-3 : fond sauvegardé sous les personnages (peel), restauration à la trame suivante, essuyages."""
+"""E14-2 : composition de l'écran (compo.s) : décor en RAM, personnages, essuyages ; une image après l'autre, sans trace."""
 import random
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -11,15 +10,14 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo")
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 
-_absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (Path.home() / "Projets/Neo6502POP/tools").exists())
-pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou Neo6502POP absent")
-if not _absent:
-    sys.path.insert(0, str(Path.home() / "Projets/Neo6502POP/tools"))
-    import images_oric as io  # noqa: E402
-    import test_lay  # noqa: E402
+sys.path.insert(0, str(ro.POP_NEO / "tools"))
+import images_oric as io  # noqa: E402
+import test_lay  # noqa: E402
 
 COLS, LIGNES = 40, 192
 BASE = 0x4100
@@ -31,7 +29,6 @@ _a = BASE
 for _n, _t in LISTES.items():
     ADR[_n] = _a
     _a += 64
-PEELBASE = 0xE860      # le harnais de ce test occupe $F060-$F15F (dans le jeu : ro.PEEL_BASE)
 SH = [0, 1, 2, 3, 3, 4, 5]
 
 
@@ -42,9 +39,9 @@ def cle():
 
 @pytest.fixture(scope="module")
 def session():
-    d = Path(tempfile.mkdtemp(prefix="peel-"))
+    d = Path(tempfile.mkdtemp(prefix="compo-"))
     (d / "symboles.inc").write_text("".join(f"POP_{n} = ${a:04x}\n" for n, a in ADR.items()))
-    binf, lab = ph.assembler(ROOT / "tests/peel_test.s", [f"PEELBASE={PEELBASE}", f"HARNAIS={ro.HARNAIS}"], include=d)
+    binf, lab = ph.assembler(ROOT / "tests/compo_test.s", [f"{n}={v}" for n, v in ro.DEFINITIONS.items()], include=d)
     e = ph.Emu(cle())
     e.overlay()
     e.cmd(f"load-mem {binf} C000")

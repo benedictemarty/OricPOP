@@ -5,6 +5,8 @@ D_LARG  = $F4               ; largeur en octets (utile : celle qui reste à l'é
 D_HAUT  = $F5               ; hauteur en lignes
 D_RET   = $F6               ; dessin.s : partie basse de l'octet précédent
 D_PAS   = $F7               ; decor.s : octets par ligne de l'image (pas dans la source)
+D_LIG   = $FA               ; decor.s : ligne de l'écran
+D_COL   = $FB               ; decor.s : colonne
 D_LST   = $F8               ; decor.s : 2 octets, entrée courante de la liste
 D_N     = $FE               ; decor.s : entrées restantes
 D_T     = $FF               ; decor.s : temporaire
@@ -19,7 +21,7 @@ LY_HAUT = $C3
 LY_X    = $C4               ; XCO : colonne écran (octets) du bord gauche ; avec miroir : du bord droit
 LY_Y    = $C5               ; YCO : ligne du BAS de l'image
 LY_SH   = $C6               ; décalage en pixels Oric, 0 à 5
-LY_OP   = $C7               ; mode (0 ET, 1 OU, 2 STA, 4 MASQUE) ; bit 7 : image retournée ; bit 6 : image déjà retournée (POP/Dn)
+LY_OP   = $C7               ; mode (0 ET, 1 OU, 2 STA, 4 MASQUE) ; bit 7 : image retournée
 LY_CL   = $C8               ; découpe : colonnes [CL, CR) et lignes [CU, CD) de l'écran
 LY_CR   = $C9
 LY_CU   = $CA
@@ -45,5 +47,16 @@ LY_KB   = $E9               ; fin exclue de la boucle rapide
 LY_T    = $EA
 LY_STAF = $EB               ; mode STA dans la boucle rapide
 
-SLOTS   = $FA30             ; 4 emplacements d'images de personnages de $160 octets (bandes.s)
-WBUF    = SLOTS + 3 * $160  ; tampon de composition hors écran des rectangles essuyés (352 octets) : le 4e emplacement d'image (oda_wcomp l'oublie après usage)
+
+; compo.s (composition des personnages) : mêmes octets que lay.s, jamais en même temps
+C_S     = $C0               ; 2 octets : ligne lue (décor en RAM, ou tampon)
+C_D     = $C2               ; 2 octets : ligne écrite (écran, ou tampon)
+C_FL    = $C4               ; fin des lignes à faire
+C_RET   = $C8               ; partie basse de l'octet précédent
+C_V     = $C9
+C_A     = $CA               ; première colonne du personnage
+C_FIN   = $CB               ; fin de ses octets entiers
+C_B     = $CC               ; fin du personnage
+C_ZA    = $CD               ; colonnes de la zone
+C_ZB    = $CE
+C_LIG   = $CF               ; ligne

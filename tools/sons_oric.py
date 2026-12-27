@@ -8,7 +8,9 @@ import math
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "Projets/Neo6502POP/tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from neo import POP_NEO  # noqa: E402
+sys.path.insert(0, str(POP_NEO / "tools"))
 import hal_build as hb  # noqa: E402
 
 CPU_HZ = 1_023_000
