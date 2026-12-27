@@ -23,6 +23,7 @@ def blocs(modules):
     b = [(f"{nom} (code d'origine)", adr, ro.TAILLES_FIXES.get(nom, len(octets))) for nom, (adr, octets, _) in modules.items()]
     b += [("programme principal (`src/main.s`)", ro.HARNAIS, programme.stat().st_size),
           ("niveau en cours", 0x02F8, 1),
+          ("niveau choisi au menu", ro.CHOIX, 2),
           ("variables d'origine de `$200-$3FF`", ro.VARS, ro.VARS_FIN - ro.VARS),
           ("`imlists` : listes de dessin", ro.DONNEES["imlists"], 0xA00),
           ("« salle 0 » (zéros) et `blueprnt` (niveau)", ro.DONNEES["blueprnt"] - 0x100, 0x100 + 2304),

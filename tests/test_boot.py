@@ -1,5 +1,4 @@
-"""E11 : le jeu démarre seul depuis POP.TAP (chargeur src/boot.s + POP/BOOT.BIN sur la clé), sans run_oric.py."""
-import subprocess
+"""E11 : le jeu démarre seul depuis POP.TAP (chargeur src/boot.s, menu POP/MENU.BIN, puis POP/BOOT.BIN sur la clé), sans run_oric.py."""
 import sys
 from pathlib import Path
 
@@ -21,10 +20,10 @@ def test_enregistrements_du_chargeur():
     assert len(b) == 6 + 20000 + 2 * 6 + 6
 
 
-def test_boot_bin_absent_message_puis_demarrage():
-    """BOOT.BIN manque : le chargeur affiche son message en rouge et recommence ; le fichier revenu, le jeu démarre (mode HIRES)."""
+def test_menu_bin_absent_message_puis_demarrage():
+    """MENU.BIN manque : le chargeur affiche son message en rouge et recommence ; le fichier revenu, l'écran titre s'affiche (mode HIRES)."""
     tap, cle = bo.fabriquer(1)
-    fichier, cache = cle / "POP/BOOT.BIN", cle / "POP/BOOT.ABS"
+    fichier, cache = cle / "POP/MENU.BIN", cle / "POP/MENU.ABS"
     fichier.rename(cache)
     e = bo.ph.Emu(cle, extra=["--tape", str(tap), "--fast-load"])
 
@@ -37,29 +36,40 @@ def test_boot_bin_absent_message_puis_demarrage():
         assert attendre(lambda: lire(0xBB80 + 12 * 40, 22) == b"\x01CLE USB ILLISIBLE : N")
         assert lire(0xBFDF, 1) != bytes((30,))
         cache.rename(fichier)
-        assert attendre(lambda: lire(0xBFDF, 1) == bytes((30,)) and lire(0xC000, 1) == b"\x4C")
+        assert attendre(lambda: lire(0xBFDF, 1) == bytes((30,)) and lire(0x0600, 1) == b"\x78")
     finally:
         if cache.exists():
             cache.rename(fichier)
         e.p.terminate()
 
 
-def test_le_jeu_demarre_seul_depuis_le_tap(tmp_path):
-    from PIL import Image, ImageChops
+def test_le_jeu_demarre_depuis_le_tap():
+    """Par le chargeur et le menu, ou chargé directement en mémoire (run_oric.py) : même image, aux flammes des deux torches près."""
+    def ecran(e):
+        return b"".join(bytes.fromhex(e.cmd(f"read {a:X} {n:X}")[3:].replace(" ", "")) for a, n in ((0xA000, 0x1000), (0xB000, 0xE00)))
+
+    def jeu_en_place(e):
+        return e.cmd("read C000 1")[3:].strip() == "4C" and e.cmd("read BFDF 1")[3:].strip() == "1E"
     tap, cle = bo.fabriquer(1)
-    boot, ref = tmp_path / "boot.png", tmp_path / "ref.png"
-    subprocess.run([bo.ph.EMU, "-n", "-m", "atmos", "-r", bo.ph.ROM, "--loci", "--loci-usb", "none", "--loci-usb", str(cle),
-                    "--tape", str(tap), "--fast-load", "-c", "12000000", "--screenshot-at", f"11000000:{boot}"],
-                   check=True, capture_output=True, timeout=300)
-    e = rr.lancer(1, capture=str(ref), fenetre=False)
+    e = bo.ph.Emu(cle, extra=["--tape", str(tap), "--fast-load"])
+    try:
+        assert e.tourner(60_000_000, lambda: e.cmd("read BFDF 1")[3:].strip() == "1E")
+        e.tourner(1_000_000)
+        e.cmd("keys \\n")               # RETURN sur JOUER
+        assert e.tourner(120_000_000, lambda: jeu_en_place(e))
+        e.tourner(8_000_000)
+        boot = ecran(e)
+    finally:
+        e.p.terminate()
+    e = rr.lancer(1, fenetre=False)
     try:
         e.p.stdin.write("pause\n")
         e.p.stdin.flush()
         e.attendre("EVT stopped")
-        e.tourner(7_000_000)       # la capture est faite à 6 000 000 de cycles
+        e.tourner(8_000_000)
+        ref = ecran(e)
     finally:
         e.p.terminate()
-    d = ImageChops.difference(Image.open(boot).convert("RGB"), Image.open(ref).convert("RGB")).getbbox()
-    assert Image.open(boot).getbbox() is not None
-    # même image qu'avec run_oric.py, aux flammes des deux torches près (octets 5 et 9 ; animées, d'une phase à l'autre)
-    assert d is None or (d[0] >= 28 and d[2] <= 80 and d[1] >= 55 and d[3] <= 95), d
+    ecarts = [k for k in range(192 * 40) if boot[k] != ref[k]]
+    assert any(b != 0x40 for b in boot)
+    assert all(4 <= k % 40 <= 13 and 55 <= k // 40 <= 95 for k in ecarts), ecarts[:10]

@@ -32,6 +32,7 @@ ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son
 OMBRE2, OMBRE2_LIGNES = NIVEAU - 43 * 40, 43
 OMBRE3 = 0xFA30        # après AUTO : 36 lignes, jusqu'à $FFCF
 IMG_BUF = OMBRE2 - 372 # une image de personnage : 2 + 9 x 41 = 371 octets au plus
+CHOIX = 0x02FA         # niveau choisi au menu (src/titre.s), suivi de son complément à $5A ; lu une fois par src/main.s
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -98,7 +99,7 @@ STUBS = {n: _ADR[n] for n in STUB_DECALAGES}
 OMBRE1 = FIN_BAS
 OMBRE1_LIGNES = (0xA000 - OMBRE1) // 40
 OMBRE3_LIGNES = 192 - OMBRE1_LIGNES - OMBRE2_LIGNES
-DEFINITIONS = {"HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
+DEFINITIONS = {"CHOIX": CHOIX, "HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
                "OMBRE3": OMBRE3}      # adresses passées à l'assembleur (-D) : définies ici seulement
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""E11 : démarrage réel du jeu, sans run_oric.py. Fabrique POP.TAP (le chargeur src/boot.s, en $0500) et POP/BOOT.BIN
-(les enregistrements que le chargeur recopie en RAM : zéros, modules d'origine, stubs, niveau, bibliothèques, programme, puis
+"""E11 : démarrage réel du jeu, sans run_oric.py. Fabrique POP.TAP (le chargeur src/boot.s, en $0500), POP/MENU.BIN (écran titre et menu, src/titre.s) et POP/BOOT.BIN
+(le jeu : les enregistrements que le chargeur recopie en RAM : zéros, modules d'origine, stubs, niveau, bibliothèques, programme, puis
 l'adresse de lancement). Usage : python3 tools/boot_oric.py [--level N] [--room K]
 Le jeu lit ensuite ses salles et ses images dans POP/ sur la même clé (build/oric/cle)."""
 import argparse
@@ -16,6 +16,7 @@ sys.path.insert(0, str(RACINE / "tools"))
 import construire as co  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
+import titre_oric as to  # noqa: E402
 
 BIN2TAP = os.environ.get("BIN2TAP", str(Path.home() / "Projets/Phosphoric/bin2tap"))
 SORTIE = RACINE / "build/boot"
@@ -38,7 +39,7 @@ def enregistrements(segments, lancement):
 
 
 def fabriquer(niveau=1, salle=0):
-    """Écrit POP.TAP dans build/boot/ et POP/BOOT.BIN dans la clé ; rend (tap, cle)."""
+    """Écrit POP.TAP dans build/boot/, POP/MENU.BIN et POP/BOOT.BIN dans la clé ; rend (tap, cle)."""
     modules = ro.construire()
     libs, programme, lab = co.assembler_jeu(modules, Path(tempfile.mkdtemp(prefix="boot-")), niveau)
     segments = [("zero", 0x0400, 0x0100), ("zero", 0x0600, 0xA000 - 0x0600),
@@ -52,8 +53,9 @@ def fabriquer(niveau=1, salle=0):
     (cle / "POP").mkdir(parents=True, exist_ok=True)
     (cle / "POP/BOOT.BIN").write_bytes(enregistrements(segments, lab["debut"]))
     SORTIE.mkdir(parents=True, exist_ok=True)
-    chargeur = SORTIE / "boot.bin"
-    subprocess.run(["64tass", "-q", "--nostart", "-DFIN=0", "-o", str(chargeur), str(RACINE / "src/boot.s")], check=True)
+    chargeur, lab_c = ph.assembler(RACINE / "src/boot.s", ["FIN=0"])
+    titre, _ = to.segments(niveau, lab_c)
+    (cle / "POP/MENU.BIN").write_bytes(enregistrements([("zero", 0x0400, 0x0100), *titre], 0x0600))
     tap = SORTIE / "POP.TAP"
     subprocess.run([BIN2TAP, str(chargeur), "--start", "0x0500", "--exec", "0x0500", "-o", str(tap), "--name", "POP"],
                    check=True, stdout=subprocess.DEVNULL)

@@ -17,7 +17,8 @@ Version : `0.3.0` (le jeu démarre seul et se joue : déplacements, salles, comb
 | Effets sonores | faits (vérifiés sur les registres du PSG, pas à l'oreille) |
 | Mort du prince : ESPACE relance le niveau | fait, sans message à l'écran |
 | Clé USB illisible : message et nouvel essai | fait |
-| Écran titre, messages, musique, scènes de la princesse | à faire |
+| Écran titre, menu (niveau, musique, commandes) et musique du titre | fait |
+| Messages en jeu, musiques du jeu, scènes de la princesse | à faire |
 | Sorties particulières des niveaux 6 et 12, limite de temps | à faire |
 | Passage de la victoire (niveau 14) au programme de fin | à faire : la victoire ramène au niveau 1 |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
@@ -35,7 +36,7 @@ Aucune partie n'a été jouée du début à la fin : les essais automatiques cou
 
 | Commande | Effet |
 |---|---|
-| `make run_boot` | fabrique `POP.TAP` et la clé, puis ouvre Phosphoric : le jeu démarre seul |
+| `make run_boot` | fabrique `POP.TAP` et la clé, puis ouvre Phosphoric : écran titre, menu, puis le jeu |
 | `make boot LEVEL=4 ROOM=3` | fabrique seulement, avec un autre départ (niveau, salle) |
 | `make run_oric LEVEL=4` | charge le jeu directement en mémoire, sans passer par la cassette |
 | `make run_fin` | le programme de fin (`FIN.TAP`) : ciel de nuit, le prince et la princesse s'étreignent |
@@ -44,13 +45,15 @@ Aucune partie n'a été jouée du début à la fin : les essais automatiques cou
 
 Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main : `phosphoric --loci --loci-usb build/oric/cle --tape build/boot/POP.TAP --fast-load`.
 
+**Menu** : flèches haut et bas pour choisir, gauche et droite pour le niveau, ESPACE ou RETURN pour valider.
+
 **Commandes** : flèches pour se déplacer, sauter et se baisser ; ESPACE est le bouton (agir, attaquer).
 
 **Cadence** : 12 images par seconde pour la logique du jeu. Quand une image prend trop de temps, son dessin est sauté : environ 10 images affichées par seconde avec un garde, 9 en combat (mesuré sous Phosphoric sur trois scènes). Chaque image est composée hors de l'écran ; l'Oric n'a qu'un écran hires, une coupure entre deux images peut donc se voir.
 
 ## Organisation
 
-- `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/compo.s` : composition de l'écran ; `src/boot.s` : chargeur ; `src/fin.s` : programme de fin.
+- `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/compo.s` : composition de l'écran ; `src/boot.s` : chargeur ; `src/titre.s` : écran titre et menu ; `src/fin.s` : programme de fin.
 - `tools/relocate_oric.py` : réadresse le code d'origine ; `tools/construire.py` : assemble le jeu et prépare la clé.
 - `docs/CARTE.md` : carte mémoire actuelle (générée) ; `docs/MOTEUR.md` : journal technique, étape par étape ; `docs/PLAN.md` : plan ; `docs/agile/` : vision, backlog, sprints.
 - `docs/AUDIT-NMOS.md`, `DESSIN.md`, `IMAGES.md`, `SALLE.md`, `LOCI.md` : une page par sujet. L'étude de faisabilité est dans `Neo6502POP`, `docs/ETUDE-ORIC.md`.

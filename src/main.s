@@ -95,6 +95,18 @@ debut:  sei
         .endif
         lda #LEVELNO              ; (lv_niv : fin de la page 2, hors du harnais)
         sta lv_niv
+        .if RUN
+        lda CHOIX                 ; niveau choisi au menu (titre.s) : il est lu sur la clé, sauf si c'est celui de BOOT.BIN
+        tax
+        eor #$5A
+        cmp CHOIX+1
+        bne redebut
+        sta CHOIX                 ; (ne sert qu'une fois)
+        cpx #LEVELNO
+        beq redebut
+        stx POP_NextLevel
+        jmp rn_relance
+        .endif
 redebut:
         lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
         sta $0314

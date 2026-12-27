@@ -7,8 +7,9 @@ de leur époque.
 | Adresses | Octets | Contenu | Libres ensuite |
 |---|---|---|---|
 | `$0000-$00FF` | 256 | page zéro d'origine ; `$C0-$FF` partagés avec les bibliothèques (`src/zp.s`) | |
-| `$0200-$02CD` | 206 | programme principal (`src/main.s`) | 42 |
-| `$02F8-$02F8` | 1 | niveau en cours | 7 |
+| `$0200-$02E5` | 230 | programme principal (`src/main.s`) | 18 |
+| `$02F8-$02F8` | 1 | niveau en cours | 1 |
+| `$02FA-$02FB` | 2 | niveau choisi au menu | 4 |
 | `$0300-$03FF` | 256 | registres : VIA, LOCI (`$03A4-$03B7`), overlay (`$0314`) | |
 | `$0400-$05FF` | 512 | variables d'origine de `$200-$3FF` |  |
 | `$0600-$0FCE` | 2511 | GRAFIX (code d'origine) | 17 |
@@ -40,4 +41,4 @@ de leur époque.
 | `$FA30-$FFCF` | 1440 | décor, lignes 156 à 191 | 32 |
 | `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |
 
-Total libre : 1203 octets, en petits morceaux. La pile est en `$0100-$01FF`.
+Total libre : 1177 octets, en petits morceaux. La pile est en `$0100-$01FF`.

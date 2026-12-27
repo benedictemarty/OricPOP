@@ -570,3 +570,17 @@ Mesures sous Phosphoric (`tools/mesure_trames.py`, sans cadence, durée médiane
 - `tests/outils.py` : `exiger("emulateur", "neo", "bin2tap")` saute un fichier d'essais en disant ce qui manque, au lieu d'échouer à l'import.
 - `Emu.tourner(cycles, condition)` remplace les `time.sleep` des essais : l'attente se compte en cycles émulés, pas selon la vitesse de la machine.
 - `requirements.txt` : pytest et Pillow. La clé est réécrite dès que le contenu d'un fichier change (`construire.ecrire`, E14-1).
+
+### E15-1 : écran titre et menu (US-017, première partie)
+
+Programme indépendant, comme `FIN.TAP` : il ne prend aucune place au jeu. `POP.TAP` lit `POP/MENU.BIN` (`src/titre.s`, en `$0600`), puis JOUER fait lire `POP/BOOT.BIN` par le même
+chargeur, resté en `$0500` ; l'image reste à l'écran pendant ce temps.
+
+- Image `assets/titre.png` dessinée par `tools/titre_image.py` (versionnée ; la police n'est pas nécessaire pour construire le jeu). Une couleur d'encre par ligne, en colonne 0.
+- Menu : JOUER, NIVEAU (1 à 14), MUSIQUE, COMMANDES. Flèches, puis ESPACE ou RETURN.
+- Le niveau choisi est laissé en `$02FA`, suivi de son complément à `$5A` : `main.s` ne le croit que si les deux octets s'accordent, et l'oublie aussitôt. Le fichier du niveau est
+  alors relu sur la clé, par la voie du changement de niveau.
+- Le prince court avec les images d'origine 7 à 14, déjà décalées au pixel près : 48 pixels en 8 images, contre 44,6 dans le jeu.
+- Musique : air original de Neo6502POP, sur trois voies du PSG (mélodie, basse, percussion en bruit). Rythme donné par T1 du VIA, 100 fois par seconde. Vérifiée sur les registres, pas à l'oreille.
+- Fichier du jeu absent : le titre l'annonce et recommence (le message du chargeur ne se lit qu'en mode texte). Une lecture qui échoue au milieu du fichier n'a pas de message lisible.
+- Tests : `tests/test_titre.py`, `tests/test_boot.py`.

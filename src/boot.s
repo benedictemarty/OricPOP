@@ -1,4 +1,4 @@
-; Chargeur de démarrage (E11) : POP.TAP contient ce seul programme, en $0500. Il lit 1:/POP/BOOT.BIN sur la clé de la LOCI
+; Chargeur de démarrage (E11) : POP.TAP contient ce seul programme, en $0500. Il lit 1:/POP/MENU.BIN (écran titre), puis BOOT.BIN (le jeu), sur la clé de la LOCI
 ; et le recopie en RAM par enregistrements, puis lance le jeu.
 ; Enregistrement : type (0 données, 1 remplissage, 2 lancement), adresse (2), longueur (2), valeur de remplissage (1),
 ; puis les données (type 0 seulement ; au plus $4000 octets, la XRAM en a $10000).
@@ -130,7 +130,7 @@ fd:     .byte 0
 nom:    .if FIN
         .text "1:/POP/FIN.BIN"
         .else
-        .text "1:/POP/BOOT.BIN"
+        .text "1:/POP/MENU.BIN"  ; écran titre ; il fait ensuite lire BOOT.BIN (le jeu) par ce même chargeur (src/titre.s)
         .endif
 nom_fin:
         .cerror * > $0600, "chargeur trop long : il serait recouvert par le jeu"
