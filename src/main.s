@@ -1,38 +1,40 @@
-; Harnais E6.4b : début de niveau d'origine en 6502 NMOS (port de `level_start` de Neo6502POP, sans le dessin).
-; Les symboles POP_* viennent de symboles.inc ; paramètres par -D : LEVELNO, BGSET, KIDSWORD.
+; Le jeu : début de niveau d'origine en 6502 NMOS (port de `level_start` de Neo6502POP), boucle d'images, changement de niveau.
+; Assemblé en deux parties par tools/construire.py : LIBS=1, les bibliothèques en $C000 ; LIBS=0, le programme en page 2 (HARNAIS).
+; RUN=1 : le jeu ; RUN=0 : les essais (FRAMES images, touche simulée KEYCOL/KEYBIT/KEYAFTER, puis arrêt en `fin`).
+; Les symboles POP_* viennent de symboles.inc ; niveau de départ : LEVELNO.
         .cpu "6502"
         .include "symboles.inc"
 lv_niv = ADR_NIV                   ; niveau en cours (changement de niveau)
 lv_neuf = ADR_NEUF                 ; 1 : changement de niveau, images de la salle à charger
         .if DRAW && LIBS            ; partie 1 : bibliothèques, en $C000 (le harnais est assemblé à part, en HARNAIS)
         * = $C000
-        .include "../src/zp.s"
+        .include "zp.s"
 ROOM_IMG = ROOMIMG
 PEEL_FIN = $EE88
 PREV_BASE = PREVBASE
-        .include "../src/hooks.s"
-        .include "../src/input_orig.s"
-        .include "../src/dessin.s"
-        .include "../src/lay.s"
-        .include "../src/loci.s"
-        .include "../src/changesalle.s"
-        .include "../src/decor.s"
-        .include "../src/peel.s"
-        .include "../src/bandes.s"
-        .include "../src/drawall.s"
-        .include "../src/cadence.s"
-        .include "../src/clavier.s"
-        .include "../src/entree.s"
+        .include "hooks.s"
+        .include "input_orig.s"
+        .include "dessin.s"
+        .include "lay.s"
+        .include "loci.s"
+        .include "changesalle.s"
+        .include "decor.s"
+        .include "peel.s"
+        .include "bandes.s"
+        .include "drawall.s"
+        .include "cadence.s"
+        .include "clavier.s"
+        .include "entree.s"
         .if RUN
 LIRE_TOUCHES = oric_input         ; jeu : balayage du clavier
         .else
 LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le harnais, sans balayage
         .endif
-        .include "../src/frame.s"
+        .include "frame.s"
         .cerror * > PREV_BASE, "bibliothèques trop longues : elles recouvrent la liste mid précédente"
         * = $EE88                    ; changement de niveau : dans la place libérée par le tampon des fonds sauvegardés
-        .include "../src/son.s"
-        .include "../src/erreur.s"
+        .include "son.s"
+        .include "erreur.s"
 tb_bg:  #MAC_BG                     ; fond du décor par niveau (indice : niveau)
 tb_gs:  #MAC_GS                     ; chiffre du dossier des images de l'adversaire par niveau
         .if RUN

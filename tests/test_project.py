@@ -54,6 +54,14 @@ def test_no_ai_coauthor_in_commits():
         assert ligne == "bmarty <bmarty@mailo.com>"
 
 
+def test_le_jeu_ne_depend_pas_des_essais():
+    """Le jeu se construit sans tests/ : aucun outil n'en importe un module, et src/main.s n'en inclut rien."""
+    for chemin in (ROOT / "tools").glob("*.py"):
+        texte = chemin.read_text(encoding="utf-8")
+        assert not re.search(r"^\s*(import|from) (test_|conftest)|/ \"tests\"\)", texte, re.MULTILINE), chemin.name
+    assert "tests/" not in (ROOT / "src/main.s").read_text(encoding="utf-8")
+
+
 def test_plan_and_agile_documents_exist():
     for rel in ("docs/PLAN.md", "docs/agile/VISION.md", "docs/agile/BACKLOG.md", "docs/agile/DEFINITION_OF_DONE.md",
                 "docs/agile/SPRINT-01.md"):

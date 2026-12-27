@@ -23,12 +23,12 @@ SORTIE = RACINE / "build/oric/asm"
 
 VARS = 0x0400
 VARS_FIN = 0x0600
-HARNAIS = 0x0200       # essais seulement : page 2, assemblée à part des bibliothèques (250 octets au plus)
+HARNAIS = 0x0200       # programme principal (src/main.s) : page 2, assemblé à part des bibliothèques (248 octets au plus)
 IMG_BUF = 0xE714       # une image de personnage lue sur la clé : 2 + 9 x 41 = 371 octets au plus
 PREV_TAILLE = 1 + 11 * 5   # mémoire de la liste mid de la trame précédente (drawall.s, PREV_MAX = 4) : juste avant IMG_BUF
 PEEL_BASE = 0xE888     # fonds sauvegardés sous les personnages, jusqu'à PEEL_FIN (2048 octets : deux moitiés de bandes.s)
 PEEL_FIN = 0xEE88      # (1536 octets : deux moitiés de 768)
-NIVEAU = 0xEE88        # changement de niveau (tests/start_test.s) : $EE68-$F067
+NIVEAU = 0xEE88        # changement de niveau (src/main.s) : $EE88-$F067
 ENTREES_NIVEAU = 9     # dans la table de sauts en tête du bloc NIVEAU (src/son.s) : +9 niveau relancé, +12 nouvelle partie
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 

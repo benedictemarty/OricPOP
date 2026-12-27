@@ -11,13 +11,15 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import phosphoric as ph  # noqa: E402
+import relocate_oric as ro  # noqa: E402
 import sons_oric as sn  # noqa: E402
 
-POP_NEO = Path.home() / "Projets/Neo6502POP"
+POP_NEO = ro.POP_NEO
 _absent = not (Path(ph.EMU).exists() and shutil.which("64tass") and (POP_NEO / "build/asm/SUBS.asm").exists())
 pytestmark = pytest.mark.skipif(_absent, reason="Phosphoric, 64tass ou build/asm de Neo6502POP absent")
 if not _absent:
-    import relocate_oric as ro  # noqa: E402
+    import construire as co  # noqa: E402
+    from construire import cle_personnages, cle_salles, symbole  # noqa: E402
     import salle_oric as so  # noqa: E402
     import images_oric as io  # noqa: E402
     sys.path.insert(0, str(ROOT / "tests"))
@@ -26,17 +28,6 @@ if not _absent:
     import popdata  # noqa: E402
     from popdata import room  # noqa: E402
 
-NOMS = ["playback", "zerosound", "soundtable", "DoShad", "level", "NextLevel", "SETINITIALS", "BGset1", "yellowflag", "ShadFace", "gotsword", "ShadID",
-        "initialguards", "MinLeft", "SecLeft", "cutorder", "soundon", "initCDbuf", "numtrans", "startkid", "KidScrn",
-        "cutscrn", "VisScrn", "PrepCut", "ZEROLSTS", "SURE", "SCRNUM", "genCLS", "bgX", "bgY", "bgIMG",
-        "bgOP", "fgX", "fgY", "fgIMG", "fgOP", "addchars", "fast", "midX", "midOFF", "midY", "midIMG", "midOP",
-        "midTYP", "midTAB", "midCU", "midCD", "midCL", "midCR", "wipeX", "wipeY", "wipeH", "wipeW",
-        "ChgKidStr", "ChgOppStr", "SongCue", "misctimers", "animmobs", "animtrans", "bonesrise", "checkalert",
-        "LoadKidwOp", "rereadblocks", "unholy", "ctrlplayer", "invert", "CharLife", "redrawflg", "wtlessflash",
-        "CharScrn", "animchar", "gravity", "addfall", "setupchar", "getedges", "firstguard", "checkbarr", "collisions",
-        "checkgate", "checkfloor", "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "SaveKid",
-        "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength", "kbdX", "kbdY", "BTN0",
-        "clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL", "CharPosn"]
 LECTURES = ["KidScrn", "KidFace", "KidX", "KidY", "CharBlockX", "CharBlockY", "VisScrn", "KidStrength", "CharLife", "CharPosn"]
 
 
@@ -45,59 +36,8 @@ def modules():
     return ro.construire()
 
 
-PREFERES = {"DoShad": "TOPCTRL"}      # symboles définis dans deux modules : celui de ce module est l'adversaire du jeu
-
-
-def symbole(modules, nom):
-    if nom in PREFERES:
-        return modules[PREFERES[nom]][2][nom]
-    vus = {m[2][nom] for m in modules.values() if nom in m[2]}
-    assert len(vus) == 1, (nom, vus)
-    return vus.pop()
-
-
 def brut_salle(niveau):
     return (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 0x40]
-
-
-def cle_personnages():
-    """Clé USB de test : POP/Cn/NNN.IMG pour les tables de personnages (créée une fois, dans build/oric/cle)."""
-    cle = ROOT / "build/oric/cle"
-    if not (cle / "POP/C0/001.IMG").exists():
-        io.ecrire_personnages(cle / "POP")
-    return cle
-
-
-def cle_salles(niveau, salles):
-    """La clé de test, avec POP/NNSS.BIN des salles demandées, à jour (réécrits s'ils ont changé : le format des fichiers évolue),
-    POP/NN00.BIN (le niveau) et les images de l'adversaire de ce niveau (POP/C3, C7, C8, C9 ou CA)."""
-    cle = cle_personnages()
-    marque = cle / f"POP/C{io.chiffre_garde(niveau)}/OK"
-    if not marque.exists():
-        io.ecrire_garde(cle / "POP", niveau)
-        marque.write_text("1")
-    data = room.Data()
-    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()      # le niveau lui-même : POP/NN00.BIN (changement de niveau)
-    f0 = cle / f"POP/{niveau:02d}00.BIN"
-    if not f0.exists() or f0.read_bytes() != brut:
-        f0.write_bytes(brut)
-    for k in salles:
-        f = cle / f"POP/{niveau:02d}{k:02d}.BIN"
-        voulu = io.fichier_salle(niveau, k, data)
-        if not f.exists() or f.read_bytes() != voulu:      # (le jeu ne lit plus les listes .LST : seulement les images)
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(voulu)
-    return cle
-
-
-def texte_symboles(modules):
-    """symboles.inc du harnais : adresses POP_*, et la macro des tables par niveau (fond du décor, dossier des images du garde)."""
-    data = room.Data()
-    bg = ", ".join(str(data.bgset1[n]) for n in range(15))
-    gs = ", ".join(f"'{io.chiffre_garde(n)}'" for n in range(15))
-    return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
-            + "ADR_NIV = $02F8\nADR_NEUF = $02F9\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
-            + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n")
 
 
 def lire(e, adr, n):
@@ -106,35 +46,11 @@ def lire(e, adr, n):
 
 def executer(modules, niveau, data, dessin=False, images=0, trames=0, touche=(0, 0, 0), cadence=0, salle_apres=0, depart=None):
     d = Path(tempfile.mkdtemp(prefix="start-"))
-    (d / "symboles.inc").write_text(texte_symboles(modules))
-    brut = d / "brut.bin"
-    octets = bytearray((popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes())
-    if depart:      # (salle, bloc, face) de départ du prince, à la place de ceux du niveau
-        octets[2048 + 0x40:2048 + 0x43] = bytes(depart)
-    brut.write_bytes(octets)
-    libs, binf, lab = ph.assembler_en_deux(ROOT / "tests/start_test.s",
-                             [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", f"DRAW={int(dessin)}", "RUN=0", f"FRAMES={trames}", f"PACE={cadence}", f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}",
-                              f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}", f"HARNAIS={ro.HARNAIS}"],
-                             d, dessin)
-    (d / "zero.bin").write_bytes(bytes(0x9C00))
-    adr_stubs, oct_stubs = ro.stubs(dessin)
-    (d / "stubs.bin").write_bytes(oct_stubs)
+    brut = co.niveau_brut(niveau, depart=depart)
+    libs, programme, lab = co.assembler_jeu(modules, d, niveau, jeu=False, dessin=dessin, trames=trames, cadence=cadence, touche=touche)
     e = ph.Emu(cle_salles(niveau, [k for k in (salle_apres, depart[0] if depart else 0) if k]) if dessin else tempfile.mkdtemp(prefix="usb-"))
     try:
-        e.overlay()
-        e.cmd(f"load-mem {d / 'zero.bin'} 400")
-        for nom, (adr, _, _) in modules.items():
-            e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
-        e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
-        e.cmd(f"load-mem {brut} {ro.DONNEES['blueprnt']:X}")
-        if libs:
-            e.cmd(f"load-mem {libs} C000")
-        e.cmd(f"load-mem {binf} {ro.HARNAIS:X}")
-        if dessin:     # fichier d'images de la salle de départ, chargé après (le binaire efface $A000-$BFFF)
-            info = bytes(octets[2048 + 0x40:][:1])
-            (d / "images.bin").write_bytes(io.fichier_salle(niveau, info[0], data))
-            e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
-        e.cmd(f"set PC {lab['debut']:X}")
+        co.charger(e, d, co.segments(modules, niveau, brut, libs, programme), lab["debut"])
         e.cmd(f"break {lab['fin']:X}")
         listes = {}
         def lire_listes(point):    # les listes bg et fg sont vidées par le second ZEROLSTS : on les lit après le décor

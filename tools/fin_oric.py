@@ -11,7 +11,6 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
-sys.path.insert(0, str(RACINE / "tests"))
 import images_oric as io  # noqa: E402
 import boot_oric as bo  # noqa: E402
 from popdata import imgtab  # noqa: E402
@@ -101,7 +100,7 @@ def fabriquer():
     subprocess.run(["64tass", "-q", "--nostart", "-o", str(bo.SORTIE / "fin.bin"), str(RACINE / "src/fin.s")], check=True)
     code = (bo.SORTIE / "fin.bin").read_bytes()
     assert 0x0600 + len(code) < 0x2000 and 0x2000 + len(table) < 0x9FFF
-    cle = bo.ts.cle_personnages()
+    cle = bo.co.cle_personnages()
     (cle / "POP").mkdir(parents=True, exist_ok=True)
     (cle / "POP/FIN.BIN").write_bytes(bo.enregistrements([("zero", 0x0400, 0x0100), (0x0600, code), (0x2000, table), (0xA000, initial)], 0x0600))
     chargeur = bo.SORTIE / "bootfin.bin"

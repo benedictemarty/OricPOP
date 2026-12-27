@@ -6,52 +6,25 @@ import sys
 import tempfile
 from pathlib import Path
 
-RACINE = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RACINE / "tools"))
-sys.path.insert(0, str(RACINE / "tests"))
-sys.path.insert(0, str(Path.home() / "Projets/Neo6502POP/tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import construire as co  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
-import test_start as ts  # noqa: E402
 
 
 SONDE_EN = "oda_wp"
-SONDE = None      # fonction (emulateur, modules, test_start) appelée à chaque passage en `oda_wp` (essais)
+SONDE = None      # fonction (emulateur, modules, construire) appelée à chaque passage en `oda_wp` (essais)
 
 
 def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
-    from popdata import room
-    import popdata
-    import images_oric as io
-    data = room.Data()
     modules = ro.construire()
     d = Path(tempfile.mkdtemp(prefix="mes-"))
-    (d / "symboles.inc").write_text(ts.texte_symboles(modules))
-    brut = (popdata.LEVELS_DIR / f"LEVEL{niveau}").read_bytes()
-    if os.environ.get("DEPART"):      # DEPART=salle,bloc,face : départ du prince ailleurs (essais)
-        brut = bytearray(brut)
-        brut[2048 + 0x40:2048 + 0x43] = bytes(int(v) for v in os.environ["DEPART"].split(","))
-    (d / "brut.bin").write_bytes(brut)
-    libs, binf, lab = ph.assembler_en_deux(RACINE / "tests/start_test.s",
-        [f"LEVELNO={niveau}", f"BGSET={data.bgset1[niveau]}", f"KIDSWORD={0 if niveau == 1 else 1}", "DRAW=1", "RUN=0", f"FRAMES={trames}", f"PACE={os.environ.get('PACE', '0')}",
-         f"KEYCOL={touche[0]}", f"KEYBIT={touche[1]}", f"KEYAFTER={touche[2]}", f"ROOMIMG={ro.ROOM_IMG}", f"PEELBASE={ro.PEEL_BASE}", f"PREVBASE={ro.PREV_BASE}",
-         f"HARNAIS={ro.HARNAIS}"], d, True)
-    (d / "images.bin").write_bytes(io.fichier_salle(niveau, brut[2048 + 0x40], data))
-    (d / "zero.bin").write_bytes(bytes(0x9C00))
-    adr_stubs, oct_stubs = ro.stubs(True)
-    (d / "stubs.bin").write_bytes(oct_stubs)
-    e = ph.Emu(ts.cle_salles(niveau, [brut[2048 + 0x40]]))
+    depart = os.environ.get("DEPART")      # DEPART=salle,bloc,face : départ du prince ailleurs (essais)
+    brut = co.niveau_brut(niveau, depart=[int(v) for v in depart.split(",")] if depart else None)
+    libs, programme, lab = co.assembler_jeu(modules, d, niveau, jeu=False, trames=trames, cadence=int(os.environ.get("PACE", "0")), touche=touche)
+    e = ph.Emu(co.cle_salles(niveau, [brut[co.OFF_DEPART]]))
     try:
-        e.overlay()
-        e.cmd(f"load-mem {d / 'zero.bin'} 400")
-        for nom, (adr, _, _) in modules.items():
-            e.cmd(f"load-mem {ro.SORTIE / (nom + '.bin')} {adr:X}")
-        e.cmd(f"load-mem {d / 'stubs.bin'} {adr_stubs:X}")
-        e.cmd(f"load-mem {d / 'brut.bin'} {ro.DONNEES['blueprnt']:X}")
-        e.cmd(f"load-mem {libs} C000")
-        e.cmd(f"load-mem {binf} {ro.HARNAIS:X}")
-        e.cmd(f"load-mem {d / 'images.bin'} {ro.ROOM_IMG:X}")
-        e.cmd(f"set PC {lab['debut']:X}")
+        co.charger(e, d, co.segments(modules, niveau, brut, libs, programme), lab["debut"])
         # on s'arrête à chaque début d'image, à chaque remise du fond et à chaque fin du dessin des personnages
         ident = {}
         for nom in dict.fromkeys(("of_boucle", "peel_restore", "oda_wp", "oda_bg", "oda_f0", "om_perso", "om_param", "peel_save", "lay", "oda_apres_mid", "cmp_frame", "cf_ok", "cf_z", "oda_wcomp", "fin", SONDE_EN)):
@@ -64,7 +37,7 @@ def mesurer(niveau=1, trames=40, touche=(0, 0, 0)):
             cyc = int(re.search(r"cycles=(\d+)", r).group(1))
             journal.append((pc, cyc))
             if SONDE and pc == lab[SONDE_EN]:
-                SONDE(e, modules, ts)
+                SONDE(e, modules, co)
             if pc == lab["fin"]:
                 break
         return journal, lab

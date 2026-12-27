@@ -488,3 +488,12 @@ Une lecture ratée était ignorée : le décor était dessiné avec les images d
 - **Place** : `charger_salle` et les listes `.LST`, qui ne servaient qu'aux essais, sont dans `src/chargesalle.s`. Il reste 12 octets dans les bibliothèques et 15 dans le bloc `NIVEAU`.
 - Limites : une image de personnage illisible n'est pas dessinée et sera relue à l'image suivante, sans message ; un fichier tronqué n'est pas détecté.
 - Tests : `test_fichier_illisible_message_puis_reprise` (salle et niveau), `test_boot_bin_absent_message_puis_demarrage` : fichier retiré de la clé puis remis.
+
+### E13-3 : le jeu sorti des essais (US-011)
+
+La boucle principale était dans `tests/start_test.s` et les outils importaient `tests/test_start.py`. Désormais (les sections précédentes gardent les anciens noms) :
+
+- `src/main.s` : le programme (début de niveau, boucle, changement de niveau). `RUN=1` : le jeu ; `RUN=0` : les essais, avec le même code.
+- `tools/construire.py` : `assembler_jeu`, `segments` (contenu de la RAM au lancement), `charger` (dans l'émulateur), `cle_salles` (fichiers de la clé), `niveau_brut`.
+  `run_oric.py`, `boot_oric.py`, `fin_oric.py`, `mesure_trames.py` et `tests/test_start.py` s'en servent : la liste des segments n'est plus recopiée quatre fois.
+- Contrôle : `BOOT.BIN` identique à l'octet près avant et après (niveaux 1 et 4, et niveau 1 salle 3). `test_le_jeu_ne_depend_pas_des_essais` empêche le retour en arrière.
