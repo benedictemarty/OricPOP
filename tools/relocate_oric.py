@@ -44,6 +44,10 @@ ENTREES_VITE = (("GRAFIX", "calcblue"), ("CTRLSUBS", "RDBLOCK1"), ("FRAMEADV", "
 # copies des personnages, déroulées (src/copies.s), à la place de la boucle principale de l'Apple II dans TOPCTRL
 COPIES, COPIES_FIN = 0x6EA5, 0x710D
 ENTREES_COPIES = tuple(("CTRLSUBS", n) for n in ("LOADKID", "SAVEKID", "LOADSHAD", "SAVESHAD", "LOADKIDWOP", "SAVEKIDWOP", "LOADSHADWOP", "SAVESHADWOP"))
+# airs du jeu (src/musique.s), à la place du clavier et de la synchronisation de l'Apple II dans GRAFIX (CALLMINIT, MUSICKEYS, VBLANK...)
+MUSIQUE, MUSIQUE_FIN = 0x0E8F, 0x0FCF
+AIRS, AIRS_FIN = 0x0C73, 0x0D78          # leurs notes (src/airs.s), à la place des entrées de MASTER et de HIRES
+MUET = 0x02FC          # $A5 : « MUSIQUE : NON » au menu (src/titre.s)
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -112,6 +116,7 @@ OMBRE1_LIGNES = (0xA000 - OMBRE1) // 40
 OMBRE3_LIGNES = 192 - OMBRE1_LIGNES - OMBRE2_LIGNES
 DEFINITIONS = {"CHOIX": CHOIX, "HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
                "OMBRE3": OMBRE3, "SUITE": SUITE, "SUITE_FIN": SUITE_FIN, "VITE": VITE, "VITE_FIN": VITE_FIN, "COPIES": COPIES, "COPIES_FIN": COPIES_FIN,
+               "MUSIQUE": MUSIQUE, "MUSIQUE_FIN": MUSIQUE_FIN, "AIRS": AIRS, "AIRS_FIN": AIRS_FIN, "MUET": MUET,
                **{n: SUITE + 3 * i for i, n in enumerate(ENTREES_SUITE) if n.startswith("SUITE_")}}      # adresses passées à l'assembleur (-D) : définies ici seulement
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
@@ -190,6 +195,8 @@ def stubs(son=False):
     for entree, nom in ((13, "GETMINLEFT"), (14, "KEEPTIME")):      # le temps (src/regles.s)
         o = STUB_DECALAGES["specialk"] + 3 * entree
         octets[o:o + 3] = bytes([0x4C, *(SUITE + 3 * ENTREES_SUITE.index(nom)).to_bytes(2, "little")])
+    o = STUB_DECALAGES["specialk"] + 3 * 16                          # CUESONG (src/musique.s)
+    octets[o:o + 3] = bytes([0x4C, *(MUSIQUE + 6).to_bytes(2, "little")])
     if son:     # sons (src/son.s, en tête du bloc NIVEAU) : ZEROSOUND, ADDSOUND (entrées de SPECIALK), PLAYBACK (entrée de SOUND)
         for o, entree in ((STUB_DECALAGES["specialk"] + 6, 0), (STUB_DECALAGES["specialk"] + 9, 3), (STUB_DECALAGES["sound"], 6)):
             octets[o:o + 3] = bytes([0x4C, *(NIVEAU + entree).to_bytes(2, "little")])

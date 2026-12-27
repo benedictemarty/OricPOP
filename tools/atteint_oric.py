@@ -28,6 +28,7 @@ def parcourir(modules):
     a_faire += [modules["FRAMEADV"][2][n] for n in co.NOMS_FA if re.search(rf"\bj(sr|mp)\s+FA_{n}\b", source)]
     vus = {ro.SUITE + 3 * i for i in range(len(ro.ENTREES_SUITE))} | {ro.VITE + 3 * i for i in range(len(ro.ENTREES_VITE))}
     vus |= {ro.COPIES + 3 * i for i in range(len(ro.ENTREES_COPIES))}      # les détours y mènent : ce n'est plus le code d'origine
+    vus |= {ro.MUSIQUE, ro.MUSIQUE + 3, ro.MUSIQUE + 6}
     code, donnees = set(), set()
     while a_faire:
         p = a_faire.pop()

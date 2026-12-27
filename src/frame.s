@@ -9,12 +9,12 @@ oric_frame:
         jsr x_intact                  ; images toujours dans la XRAM de la LOCI ?
         jsr POP_playback              ; sons demandés à l'image précédente (SOUND d'origine : PLAYBACK puis ZEROSOUND)
         jsr POP_zerosound
+        jsr MUSIQUE                   ; l'air en cours (src/musique.s) ; SongCue y est tenu à jour
         jsr LIRE_TOUCHES              ; touches : POP_kbdX, POP_kbdY, POP_BTN0 (défini par l'inclusion : oric_input ou oric_input_map)
         jsr POP_rnd
         lda #0
         sta POP_ChgKidStr
         sta POP_ChgOppStr
-        sta POP_SongCue
         jsr POP_misctimers
         jsr POP_animmobs
         jsr POP_animtrans

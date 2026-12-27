@@ -35,7 +35,13 @@ LIRE_TOUCHES = oric_input_map     ; essais : la matrice est préparée par le ha
 rn_scenes:
         ldx POP_NextLevel
         cpx POP_level
-        beq rn_sans                ; mort : le niveau recommence
+        beq rn_coupe               ; mort : le niveau recommence
+        jsr snd_coupe
+-       jsr MUSIQUE                ; l'air de l'escalier est joué jusqu'au bout
+        jsr oric_cadence
+        lda POP_SongCue
+        bne -
+        ldx POP_NextLevel
         cpx #15
         bcs rn_sans
         lda rn_cuts,x
@@ -63,6 +69,7 @@ rn_scenes:
         adc #1
 rn_verre:
         jmp rn_prog
+rn_coupe: jsr MUSIQUE + 3
 rn_sans: jmp rn_choisi
 rn_cuts: .byte 0, 0, 13, 0, 23, 0, 33, 0, 83, 43, 0, 0, 53, 0, 0
 
@@ -72,6 +79,7 @@ rn_fin: lda #70
 rn_prog:
         pha
         jsr snd_coupe
+        jsr MUSIQUE + 3
         pla
         tax
         lda #99

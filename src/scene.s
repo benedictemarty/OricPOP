@@ -1,5 +1,5 @@
 ; Une scène de la princesse (US-017) : programme indépendant, lu par le chargeur (src/boot.s, resté en $0500) comme l'épilogue.
-; Table en TABLE, faite par tools/scenes_oric.py : nombre d'images, puis pour chacune : durée en centièmes de seconde, nombre de rectangles, et
+; Table en TABLE, faite par tools/scenes_oric.py : nombre d'images (2), adresse de la musique (2, voir musique_oric.partition), puis pour chacune : durée en centièmes de seconde, nombre de rectangles, et
 ; par rectangle : adresse à l'écran (2), largeur, hauteur, adresse des octets (2). Le décor est déjà à l'écran ($A000).
 ; ESPACE ou RETURN passe la scène. Ensuite, le chargeur lit le programme suivant (SUIVANT : BOOT, MENU ou FINI).
 ; Rythme : T1 du VIA, 100 passages par seconde, sans interruption (comme titre.s).
@@ -17,6 +17,9 @@ haut  = $87
 nb    = $88
 rect  = $89
 duree = $8A
+nb_h  = $8C
+mus   = $8D
+m_n   = $8F                     ; centièmes avant l'écriture suivante ; 0 : musique finie
 arme  = $8B                     ; 1 : aucune touche n'était enfoncée ; une touche tenue depuis le jeu ne compte pas
 
         * = $0600
@@ -34,8 +37,10 @@ debut:  sei
         bne -
         lda #30
         sta $BFDF
-        lda #$7F                ; aucun son
+        lda #$79                ; voies B et C
         sta snd_mix
+        jsr silence
+        jsr kb_scan             ; (écrit aussi le mélangeur)
         lda #0
         sta arme
         lda #$40
@@ -44,12 +49,25 @@ debut:  sei
         sta VIA_T1CL
         lda #>9998
         sta VIA_T1CH
-        lda #<(TABLE + 1)
+        lda #<(TABLE + 4)
         sta tab
-        lda #>(TABLE + 1)
+        lda #>(TABLE + 4)
         sta tab+1
         lda TABLE
         sta nb
+        lda TABLE + 1
+        sta nb_h
+        lda TABLE + 2
+        sta mus
+        lda TABLE + 3
+        sta mus+1
+        ldy #0
+        lda MUET                ; « MUSIQUE : NON » au menu
+        cmp #$A5
+        beq +
+        lda (mus),y
+        tay
++       sty m_n
 image:  jsr octet
         sta duree
         jsr octet
@@ -107,12 +125,20 @@ tic:    lda VIA_IFR
         and #$40
         beq tic
         lda VIA_T1CL            ; efface le drapeau
+        jsr musique
         dec duree
         bne tic
-        dec nb
-        bne image
+        lda nb
+        bne +
+        dec nb_h
++       dec nb
+        lda nb
+        ora nb_h
+        beq fini
+        jmp image
 fini:   lda #0
         sta VIA_ACR
+        jsr silence
         ldx #3
 -       lda t_suivant,x
         sta B_NOM+7,x
@@ -120,6 +146,39 @@ fini:   lda #0
         bpl -
         jmp B_RELIRE
 t_suivant: #SUIVANT
+
+; un centième de seconde de musique : (attente, nombre, (registre, valeur)...), attente 0 à la fin
+musique: lda m_n
+        beq m_r
+        dec m_n
+        bne m_r
+        jsr m_oct
+        jsr m_oct
+        sta larg
+        beq m_suite
+-       jsr m_oct
+        tax
+        jsr m_oct
+        jsr ay_w
+        dec larg
+        bne -
+m_suite: ldy #0
+        lda (mus),y
+        sta m_n
+m_r:    rts
+m_oct:  ldy #0
+        lda (mus),y
+        inc mus
+        bne +
+        inc mus+1
++       rts
+silence: ldx #10
+-       lda #0
+        jsr ay_w
+        dex
+        cpx #7
+        bne -
+        rts
 
 octet:  ldy #0
         lda (tab),y

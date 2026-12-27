@@ -374,7 +374,7 @@ def test_mort_puis_bouton_relance_le_niveau(modules):
         e.cmd(f"write {s('ChgKidStr'):X} FD")
         for _ in range(80):
             _jeu_jusqu_a(e, labs["oric_frame"])
-            if lire(e, s("KidLife"), 1)[0] == 4:        # mort, et l'attente d'origine (deadenough) est finie
+            if lire(e, s("KidLife"), 1)[0] == 4 and not lire(e, s("SongCue"), 1)[0]:        # mort ; l'attente (deadenough) et l'air sont finis
                 break
         else:
             raise AssertionError("le prince ne meurt pas")
@@ -521,7 +521,7 @@ def test_son_demande_joue_sur_le_psg(modules):
         psg = dict(kv.split("=") for kv in e.cmd("peek psg").split()[1:] if kv.startswith("r"))
         periode = sn.tons()[8][0][0]
         assert (int(psg["r0"], 16), int(psg["r1"], 16)) == (periode & 255, periode >> 8)
-        assert (psg["r7"], psg["r8"]) == ("7E", "0C")
+        assert (psg["r7"], psg["r8"]) == ("78", "0C")
     finally:
         e.p.terminate()
 

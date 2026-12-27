@@ -66,7 +66,7 @@ snd_suite:
         stx snd_p
         lda snd_hi
         bmi sp_bruit
-        lda #$7E                   ; voie A : tonalité seule
+        lda #$78                   ; voie A : tonalité seule (B et C : musique.s)
         sta snd_mix
         ldx #0
         lda snd_lo
@@ -76,7 +76,7 @@ snd_suite:
         jsr ay_w
         jmp sp_vol
 sp_bruit:
-        lda #$77                   ; voie A : bruit seul
+        lda #$71                   ; voie A : bruit seul
         sta snd_mix
         ldx #6
         lda #6
@@ -90,13 +90,13 @@ sp_vol: ldx #8
 snd_coupe:
         lda #0
         sta snd_n
-        lda #$7F
+        lda #$79
         sta snd_mix
         ldx #8
         lda #0
         jsr ay_w
         ldx #7
-        lda #$7F
+        lda #$79
         jmp ay_w
 sp_fin: rts
 

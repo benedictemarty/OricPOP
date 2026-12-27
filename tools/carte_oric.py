@@ -43,7 +43,8 @@ def blocs(modules):
 def repris(modules):
     """[(nom, adresse, octets, place)] des blocs logés dans du code d'origine jamais atteint."""
     return [(f"`src/{nom}.s`", adr, len(co.assembler_bloc(modules, nom)[0]), fin - adr)
-            for nom, adr, fin in (("vite", ro.VITE, ro.VITE_FIN), ("regles", ro.SUITE, ro.SUITE_FIN), ("copies", ro.COPIES, ro.COPIES_FIN))]
+            for nom, adr, fin in (("vite", ro.VITE, ro.VITE_FIN), ("regles", ro.SUITE, ro.SUITE_FIN), ("copies", ro.COPIES, ro.COPIES_FIN),
+                                   ("airs", ro.AIRS, ro.AIRS_FIN), ("musique", ro.MUSIQUE, ro.MUSIQUE_FIN))]
 
 
 def texte(modules):

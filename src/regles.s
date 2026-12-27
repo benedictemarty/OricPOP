@@ -106,6 +106,7 @@ rg_debut:
 rd_e:   sta $FFFF
         dex
         bpl -
+        jsr MUSIQUE + 3            ; silence
 rg_oubli:
         ldx #$FF
         stx rg_vu
@@ -127,6 +128,14 @@ rg_entree:
         sta POP_message
         lda #20                    ; leveltimer
         sta POP_msgtimer
+        lda POP_level              ; StartGame d'origine : nouvelle partie au niveau 1, l'air du danger
+        cmp #1
+        bne re_fin
+        lda POP_FrameCount
+        ora POP_FrameCount+1
+        bne re_fin
+        lda #3
+        jsr MUSIQUE + 6
 re_fin: lda #0
         sta rg_saut
         rts

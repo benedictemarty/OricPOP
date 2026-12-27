@@ -1,0 +1,149 @@
+"""E15-7 : airs du jeu (src/musique.s) et des scènes (tools/musique_oric.py, src/scene.s)."""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
+import outils  # noqa: E402
+outils.exiger("emulateur", "neo", "bin2tap")
+import musique_oric as mu  # noqa: E402
+import relocate_oric as ro  # noqa: E402
+import scenes_oric as sc  # noqa: E402
+import test_scenes as ts  # noqa: E402
+
+VOIES = (2, 3, 4, 5, 9, 10)
+
+
+def psg(e):
+    r = dict(kv.split("=") for kv in e.cmd("peek psg").split()[1:] if kv.startswith("r"))
+    return {int(k[1:]): int(v, 16) for k, v in r.items() if k[1:].isdigit()}
+
+
+@pytest.fixture(scope="module")
+def jeu():
+    modules = ro.construire()
+    e, lab = ts.lancer(modules, 2)
+    e.cmd(f"write {ro.MUET:X} 0")
+    yield e, lab, {n: ts.co.symbole(modules, n) for n in ("SongCue", "level", "NextLevel", "FrameCount")}
+    e.fin()
+
+
+def appeler(e, adresse, a=0):
+    """Appelle une routine (retour sur une boucle en $0140) ; l'état du jeu importe peu."""
+    e.cmd("write 1FE 3F")
+    e.cmd("write 1FF 1")
+    e.cmd("set SP FD")
+    e.cmd(f"set A {a:X}")
+    e.cmd(f"set PC {adresse:X}")
+    ts.jusqu_a(e, 0x140)
+    e.cmd("set PC 200")
+
+
+def test_scenes_et_jeu_ont_les_airs_que_l_original_demande():
+    assert set(mu.JEU) == set(range(1, 13)) and {3, 13, 14, 15, 16} <= set(mu.SCENES) and set(mu.OUVERTURE) == set(range(7, 13))
+    for air in (*mu.JEU.values(), *mu.SCENES.values(), *mu.OUVERTURE.values()):
+        chant, basse = (sum(d for _, d in mu.notes(v)) for v in air[1:])
+        assert abs(chant - basse) <= 1, air
+        assert all(mu.periode(n) < 4096 for v in air[1:] for n, _ in mu.notes(v) if n is not None)
+    assert all(mu.unites(a) <= 40 for a in mu.JEU.values())            # moins de 3,5 secondes
+
+
+@pytest.mark.parametrize("numero", sorted(mu.JEU))
+def test_air_joue_note_a_note(jeu, numero):
+    """CUESONG, puis une image après l'autre : les registres B et C du PSG suivent la partition ; à la fin, silence et SongCue à zéro."""
+    e, _, s = jeu
+    e.cmd("write 140 4C 40 01")
+    appeler(e, ro.MUSIQUE + 3)
+    assert psg(e)[9] == psg(e)[10] == 0
+    appeler(e, ro.MUSIQUE + 6, numero)
+    attendu = psg(e)
+    for k, regs in enumerate(mu.ecritures(mu.JEU[numero])):
+        assert ts.lire(e, s["SongCue"], 1)[0] == numero
+        appeler(e, ro.MUSIQUE)
+        attendu.update(regs)
+        vu = psg(e)
+        assert {r: vu[r] for r in VOIES} == {r: attendu[r] for r in VOIES}, k
+    assert ts.lire(e, s["SongCue"], 1)[0] == 0 and vu[9] == vu[10] == 0
+
+
+def test_musique_non_au_menu_aucun_air(jeu):
+    e, _, s = jeu
+    e.cmd("write 140 4C 40 01")
+    e.cmd(f"write {ro.MUET:X} A5")
+    appeler(e, ro.MUSIQUE + 6, 7)
+    appeler(e, ro.MUSIQUE)
+    assert ts.lire(e, s["SongCue"], 1)[0] == 0 and psg(e)[9] == psg(e)[10] == 0
+    e.cmd(f"write {ro.MUET:X} 0")
+
+
+def test_nouvelle_partie_air_du_danger_et_bruitages_en_meme_temps():
+    """Niveau 1, temps à zéro : l'air du danger (StartGame d'origine), sans arrêter le jeu ; un bruitage garde la voie A."""
+    modules = ro.construire()
+    e, lab = ts.lancer(modules, 1)
+    try:
+        song, compte, table = (ts.co.symbole(modules, n) for n in ("SongCue", "FrameCount", "soundtable"))
+        assert ts.lire(e, song, 1)[0] == 3
+        t0 = ts.lire(e, compte, 1)[0]
+        e.cmd(f"write {table:X} 01 08")
+        for _ in range(2):
+            ts.jusqu_a(e, lab["oric_frame"])
+        r = psg(e)
+        assert r[7] in (0x78, 0x71) and r[8] and r[9]
+        assert ts.lire(e, compte, 1)[0] > t0                       # le jeu continue
+        for _ in range(mu.unites(mu.JEU[3])):
+            ts.jusqu_a(e, lab["oric_frame"])
+        assert ts.lire(e, song, 1)[0] == 0 and psg(e)[9] == 0
+    finally:
+        e.fin()
+
+
+def test_l_air_de_l_escalier_finit_avant_le_niveau_suivant():
+    modules = ro.construire()
+    e, lab = ts.lancer(modules, 2)
+    try:
+        s = {n: ts.co.symbole(modules, n) for n in ("SongCue", "NextLevel")}
+        e.cmd(f"write {s['NextLevel']:X} 3")
+        ts.jusqu_a(e, lab["rn_relance"])
+        e.cmd(f"write {s['SongCue']:X} 9")
+        dem = ts.co.assembler_bloc(modules, "musique")[1]["mu_dem"]
+        e.cmd(f"write {dem:X} 9")
+        debut = e.cycles()
+        ts.jusqu_a(e, lab["rn_choisi"])
+        attendu = (mu.unites(mu.JEU[9]) + 1) * 83_332
+        assert 0.9 * attendu < e.cycles() - debut < 1.1 * attendu
+        assert psg(e)[9] == psg(e)[10] == 0
+    finally:
+        e.fin()
+
+
+def jouer_partition(octets):
+    """{centième: {registre: valeur}} de ce que lit src/scene.s."""
+    t, k, sortie = -1, 0, {}
+    while octets[k]:
+        t += octets[k]
+        n = octets[k + 1]
+        if n:
+            sortie[t] = dict(zip(octets[k + 2:k + 2 + 2 * n:2], octets[k + 3:k + 3 + 2 * n:2]))
+        k += 2 + 2 * n
+    return sortie
+
+
+def test_partition_des_scenes():
+    airs = [(18, mu.OUVERTURE[7]), (900, mu.OUVERTURE[8])]
+    lue = jouer_partition(mu.partition(airs))
+    for debut, air in airs:
+        for k, regs in enumerate(mu.ecritures(air)):
+            assert not regs or lue[debut + 8 * k] == regs
+
+
+@pytest.mark.parametrize("scene,etat", [(0, 3), (1, 3), (5, 7), (6, 3), (7, 3)])
+def test_une_scene_attend_la_fin_de_ses_airs(scene, etat):
+    images = sc.relever(sc.modules_origine(), scene, etat)
+    suite, airs = sc.mettre_en_musique(images, scene)
+    total = sum(map(sc.duree, suite))
+    assert airs and [im for k, im in enumerate(suite) if k == 0 or im is not suite[k - 1]] == images      # rien d'ôté, rien de déplacé
+    fins = [t + 8 * mu.unites(a) for t, a in airs]
+    assert all(f <= t for f, (t, _) in zip(fins, airs[1:])) and fins[-1] <= total + 8

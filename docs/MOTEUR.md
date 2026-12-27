@@ -657,3 +657,17 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
   comparée à un Apple II.
 - Non repris : la scène d'ouverture (scène 0, le vizir), que l'original joue avec les titres.
 - Tests : `tests/test_scenes.py` (tables, choix de la scène, aller et retour, temps écoulé), `tests/test_fin.py` (victoire).
+
+### E15-7 : scène d'ouverture et airs (US-017)
+
+- **Airs** (`tools/musique_oric.py`) : composés pour ce portage, en hijaz sur ré, comme l'air du titre ; la musique d'origine n'est pas dans les sources publiées. Les numéros et les moments sont ceux de
+  l'original (`cuesong`) : danger, épée, potions, adversaire vaincu, porte ouverte, escalier, ombre, Jaffar, mort.
+- **Dans le jeu** (`src/musique.s`, `src/airs.s`, logés dans du code de GRAFIX jamais atteint) : voies B et C du PSG, une unité par image ; les bruitages gardent la voie A. **Différence avec l'original**, qui
+  arrête le jeu pendant un air : ici l'air accompagne le jeu. `SongCue` reste levé jusqu'à la fin de l'air : Jaffar l'attend avant de se mettre en garde, et le bouton n'est accepté qu'après l'air de la mort.
+  L'air de l'escalier est joué jusqu'au bout avant le niveau suivant.
+- **Dans les scènes** : `mettre_en_musique` place chaque air là où l'original appelle `PlaySong`, et répète l'image s'il est plus long que l'attente prévue sans son. `scene.s` lit des écritures toutes prêtes
+  dans le PSG, au centième de seconde.
+- **Scène d'ouverture** (scène 0, `POP/SC90.BIN`, 27 secondes) : `IMG.CHTAB6.A` contient la princesse et le vizir. L'original la montre avec les titres ; ici elle précède le niveau 1 quand on choisit JOUER. Les éclairs
+  blancs de l'apparition du sablier ne sont pas repris.
+- **MUSIQUE : NON** au menu vaut pour le titre, les scènes et le jeu (`MUET`, `$02FC`).
+- Tests : `tests/test_musique.py` (chaque air, registre par registre), `tests/test_titre.py` (ouverture puis jeu).

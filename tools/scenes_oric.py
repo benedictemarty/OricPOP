@@ -13,6 +13,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import construire as co  # noqa: E402
 import images_oric as io  # noqa: E402
+import musique_oric as mu  # noqa: E402
 import neo  # noqa: E402
 import phosphoric as ph  # noqa: E402
 import relocate_oric as ro  # noqa: E402
@@ -72,7 +73,9 @@ def relever(modules, scene, etat):
         e.cmd("set PC 200")
         e.cmd(f"break {subs['drawall']:X}")
         e.cmd("break 20A")
-        e.cmd(f"break {subs['PlaySong']:X}")
+        airs = [subs[n] for n in ("PlaySong", "PlaySongX", "PlaySongI")]
+        for a in airs:
+            e.cmd(f"break {a:X}")
         images = []
         while True:
             e.p.stdin.write("continue\n")               # (l'arrêt peut précéder la réponse « OK » : on n'attend que lui)
@@ -80,8 +83,9 @@ def relever(modules, scene, etat):
             pc = int(re.search(r"pc=\$?([0-9A-Fa-f]+)", e.attendre("EVT stopped")).group(1), 16)
             if pc == 0x20A:
                 return images
-            if pc == subs["PlaySong"]:                 # un air est joué sur l'image en place (il manque aux sources) : on la garde 2,5 s
-                images[-1]["air"] = True
+            if pc in airs:         # un air commence sur l'image en place : A = numéro ; X = images jouées à la place quand le son est coupé
+                a, x = (int(re.search(rf"\b{r}=([0-9A-F]+)", e.cmd("regs")).group(1), 16) for r in "AX")
+                images[-1]["air"] = (a, 0 if pc == airs[0] else x)
                 continue
             im = {n: lire(s[n], 1)[0] for n in ("SPEED", "GlassState", "KidPosn", "ShadPosn")}
             im["sable"] = lire(subs["psandcount"], 1)[0] < 128
@@ -137,10 +141,10 @@ SABLE, ETOILES = (0x16, 0x17, 0x18), ((0x62, 0x2A), (0x65, 0x2B), (0x6D, 0x2B), 
 
 
 @functools.lru_cache
-def tables():
+def tables(scene=1):
     """Tables d'images : 0 à 6 (personnages) et « decor » (la table 6 aussi : elle occupe la place du décor pendant les scènes)."""
     t = {k: {i.index: i for i in imgtab.load(n)} for k, n in io.PERSOS.items()}
-    t[5] = t["decor"] = {i.index: i for i in imgtab.load("IMG.CHTAB6.B")}
+    t[5] = t["decor"] = {i.index: i for i in imgtab.load("IMG.CHTAB6.A" if scene == 0 else "IMG.CHTAB6.B")}
     return t
 
 
@@ -217,12 +221,35 @@ def reduire(ecran):
     return io.vers_octets(px)
 
 
-def composer(images):
+def duree(im):
+    """Centièmes de seconde d'une image (PAUSE d'origine)."""
+    return 8 + im["SPEED"] // 8
+
+
+def mettre_en_musique(images, scene):
+    """(images, [(début en centièmes, air)]) : comme l'original, la scène attend la fin de chaque air ; les images qu'il joue quand le son est
+    coupé sont gardées, et la dernière est répétée (les flammes, les étoiles et le sable bougent encore) s'il en faut davantage."""
+    numeros, sortie, airs, t, attente = mu.OUVERTURE if scene == 0 else mu.SCENES, [], [], 0, None
+    for k, im in enumerate(images):
+        sortie.append(im)
+        t += duree(im)
+        if im.get("air"):
+            airs.append((t, numeros[im["air"][0]]))
+            attente = (k + im["air"][1], t + mu.unites(airs[-1][1]) * mu.CENTIEMES)
+        if attente and k == attente[0]:
+            while t < attente[1]:
+                sortie.append(im)
+                t += duree(im)
+            attente = None
+    return sortie, airs
+
+
+def composer(images, scene=1):
     """[(centièmes de seconde, écran réduit)] : flammes, étoiles et sable compris (tirage au sort fixe)."""
     import random
     hasard, base = random.Random(6), Ecran()
     flammes, etoiles, sable, sortie = [1, 6], [0] * 4, 0, []
-    t = tables()
+    t = tables(scene)
     for im in images:
         for b in im["bg"]:                             # le sablier, qui reste
             base.poser(t["decor"][b["IMG"]], b["X"], 0, b["Y"], b["OP"])
@@ -246,7 +273,7 @@ def composer(images):
             sable = (sable + 1) % 3
         for f in im["fg"]:
             e.poser(t["decor"][f["IMG"]], f["X"], 0, f["Y"], f["OP"])
-        sortie.append((250 if im.get("air") else 8 + im["SPEED"] // 8, reduire(e)))
+        sortie.append((duree(im), reduire(e)))
     return sortie
 
 
@@ -254,7 +281,7 @@ def composer(images):
 TABLE = 0x0800
 ETATS = tuple(MINUTES)
 # scènes jouées par le jeu (src/main.s) : [(numéro de fichier SS de POP/99SS.BIN et POP/SCSS.BIN, scène, état du sablier, programme suivant)]
-SCENES = [*[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "FINI")]
+SCENES = [(90, 0, 3, "BOOT"), *[(10 * s + e, s, e, "BOOT") for s in (1, 2, 3, 8, 4, 5) for e in ETATS], (60, 6, 3, "MENU"), (70, 7, 3, "FINI")]
 # zones redessinées à part, en colonnes et lignes : flammes, sablier, étoiles ; le reste forme un seul rectangle par image
 REGIONS = ((13, 14, 100, 114), (25, 27, 100, 114), (19, 22, 126, 152), (2, 3, 96, 116))
 
@@ -270,10 +297,10 @@ def _rectangles(avant, apres):
         yield min(cs), min(ys), max(cs) - min(cs) + 1, max(ys) - min(ys) + 1
 
 
-def table(images):
+def table(images, musique=b"\0"):
     """(table pour scene.s, avec les octets des rectangles sans doublon, et l'écran de départ) des images de composer()."""
     depart = images[0][1]
-    avant, tete, rects, places, donnees = depart, bytearray([len(images)]), [], {}, bytearray()
+    avant, tete, rects, places, donnees = depart, bytearray(len(images).to_bytes(2, "little") + bytes(2)), [], {}, bytearray()
     for duree, ecran in images:
         liste = list(_rectangles(avant, ecran))
         tete += bytes([duree, len(liste)])
@@ -287,19 +314,21 @@ def table(images):
         avant = ecran
     for ou, place in rects:
         tete[ou:ou + 2] = (TABLE + len(tete) + place).to_bytes(2, "little")
-    assert TABLE + len(tete) + len(donnees) <= 0xA000, "scène trop longue"
-    return bytes(tete + donnees), depart
+    tete[2:4] = (TABLE + len(tete) + len(donnees)).to_bytes(2, "little")
+    octets = bytes(tete + donnees + musique)
+    assert TABLE + len(octets) <= 0xA000, "scène trop longue"
+    return octets, depart
 
 
-def programme(numero, images, suivant):
+def programme(numero, images, musique, suivant):
     """(POP/99SS.BIN : le chargeur, POP/SCSS.BIN : la scène)."""
     import boot_oric as bo
     binaire, lab = ph.assembler(RACINE / "src/boot.s", ["FIN=1"])
     chargeur = Path(binaire).read_bytes()[:0x100].replace(b"FINI", b"SC%02d" % numero)
     d = Path(tempfile.mkdtemp(prefix="scene-"))
-    (d / "scene.inc").write_text(f'TABLE = {TABLE}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}"\n .endm\n')
+    (d / "scene.inc").write_text(f'TABLE = {TABLE}\nMUET = {ro.MUET}\nB_NOM = {lab["nom"]}\nB_RELIRE = {lab["relire"]}\nSUIVANT .macro\n .text "{suivant}"\n .endm\n')
     code = Path(ph.assembler(RACINE / "src/scene.s", [], include=d)[0]).read_bytes()
-    tab, depart = table(images)
+    tab, depart = table(images, musique)
     bas = bytes([0x40]) * 320                          # lignes 192 à 199 : noir (la ligne d'état du jeu)
     return chargeur, bo.enregistrements([(0x0600, code), (TABLE, tab), (0xA000, depart + bas)], 0x0600)
 
@@ -307,7 +336,7 @@ def programme(numero, images, suivant):
 def fichiers(cle):
     """Écrit sur la clé les fichiers de toutes les scènes ; gardés dans build/scenes tant que rien de ce dont ils dépendent n'a changé."""
     dossier = RACINE / "build/scenes"
-    sources = [Path(__file__), *(RACINE / "tools" / f"{n}.py" for n in ("images_oric", "boot_oric")),
+    sources = [Path(__file__), *(RACINE / "tools" / f"{n}.py" for n in ("images_oric", "boot_oric", "musique_oric")),
                *(RACINE / "src" / f"{n}.s" for n in ("scene", "boot", "psg", "clavier"))]
     marque = hashlib.sha1(b"".join(p.read_bytes() for p in sources)).hexdigest()
     noms = [f"{p}{n:02d}.BIN" for n, *_ in SCENES for p in ("99", "SC")]
@@ -317,8 +346,9 @@ def fichiers(cle):
         for numero, scene, etat, suivant in SCENES:
             origine = (1 if scene == 3 or (scene == 5 and etat < 7) else scene, etat)       # PlayCut3 = PlayCut1 ; PlayCut5 aussi, tant qu'il reste du temps
             if origine not in faites:
-                faites[origine] = composer(relever(modules, *origine))
-            chargeur, octets = programme(numero, faites[origine], suivant)
+                images, airs = mettre_en_musique(relever(modules, *origine), scene)
+                faites[origine] = composer(images, scene), mu.partition(airs)
+            chargeur, octets = programme(numero, *faites[origine], suivant)
             (dossier / f"99{numero:02d}.BIN").write_bytes(chargeur)
             (dossier / f"SC{numero:02d}.BIN").write_bytes(octets)
         (dossier / "marque").write_text(marque)
@@ -331,7 +361,7 @@ def apercu(scene, etat, dossier):
     from salle_oric import png
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
-    for k, (_, ecran) in enumerate(composer(relever(modules_origine(), scene, etat))):
+    for k, (_, ecran) in enumerate(composer(relever(modules_origine(), scene, etat), scene)):
         png(ecran, dossier / f"{k:03d}.png")
 
 

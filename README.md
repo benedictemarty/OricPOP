@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.5.1` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, épilogue).
+Version : `0.6.0` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, airs, épilogue).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
@@ -19,8 +19,9 @@ Version : `0.5.1` (écran titre et menu, puis le jeu : déplacements, salles, co
 | Clé USB illisible : message et nouvel essai | fait |
 | Écran titre, menu (niveau, musique, commandes) et musique du titre | fait |
 | Points de vie, messages, limite de 60 minutes, sorties de tous les niveaux | fait |
-| Scènes de la princesse : avant les niveaux 2, 4, 6, 8, 9 et 12, à la victoire et quand le temps est écoulé | faites, sans musique ; ESPACE les passe |
-| Scène d'ouverture (le vizir), musiques du jeu | à faire |
+| Scènes de la princesse : avant les niveaux 2, 4, 6, 8, 9 et 12, à la victoire et quand le temps est écoulé | faites, avec musique ; ESPACE les passe |
+| Scène d'ouverture (le vizir), en commençant au niveau 1 | faite |
+| Airs du jeu (danger, potion, victoire, escalier, mort...) | faits : airs originaux, la musique d'origine n'est pas publiée |
 | Victoire (niveau 14) : épilogue, puis retour à l'écran titre | fait |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
 

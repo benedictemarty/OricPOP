@@ -56,8 +56,8 @@ def lancer(modules, niveau):
 
 def rejouer(table, depart):
     """Les écrans que donne la table lue par scene.s."""
-    ecran, k = bytearray(depart), 1
-    for _ in range(table[0]):
+    ecran, k = bytearray(depart), 4
+    for _ in range(int.from_bytes(table[:2], "little")):
         duree, n = table[k], table[k + 1]
         k += 2
         for _ in range(n):
@@ -68,10 +68,10 @@ def rejouer(table, depart):
         yield duree, bytes(ecran)
 
 
-@pytest.mark.parametrize("scene,etat,images", [(1, 3, 52), (2, 4, 52), (4, 5, 72), (5, 7, 84), (8, 6, 110), (6, 3, 102), (7, 3, 74)])
+@pytest.mark.parametrize("scene,etat,images", [(0, 3, 218), (1, 3, 52), (2, 4, 52), (4, 5, 72), (5, 7, 84), (8, 6, 110), (6, 3, 102), (7, 3, 74)])
 def test_table_sans_perte(origine, scene, etat, images):
     """La table compacte redonne chaque écran composé ; le nombre d'images est celui de la scène d'origine sans musique."""
-    composees = sc.composer(sc.relever(origine, scene, etat))
+    composees = sc.composer(sc.relever(origine, scene, etat), scene)
     assert len(composees) == images
     assert list(rejouer(*sc.table(composees))) == composees
 
@@ -101,7 +101,7 @@ def test_quand_une_scene_est_jouee(modules):
             vus[niveau, minutes] = a if pc == lab["rn_prog"] else None
         assert {n: v for (n, m), v in vus.items() if m == 0x60} == {**dict.fromkeys(range(1, 15)), 2: 13, 4: 23, 6: 33, 8: 83, 9: 43, 12: 53}
         assert [vus[2, m] for m in (0x41, 0x40, 0x21, 0x20, 0x11, 0x10, 0x06, 0x05, 0x00)] == [13, 14, 14, 15, 15, 16, 16, 17, 17]
-        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70}
+        assert {n for n, *_ in sc.SCENES} == {10 * k + g for k in (1, 2, 3, 4, 5, 8) for g in range(3, 8)} | {60, 70, 90}
     finally:
         e.fin()
 
@@ -126,7 +126,7 @@ def test_du_niveau_1_au_niveau_2_par_la_scene(modules, passer):
             assert e.tourner(20_000_000, lambda: lire(e, 0xA000, 7680) == ecrans[-1]), "la dernière image n'apparaît pas"
         jusqu_a(e, lab["oric_frame"])
         if passer:
-            assert e.cycles() - debut < 52 * 90_000     # sans attendre les 52 images de 9 centièmes
+            assert e.cycles() - debut < 52 * 90_000     # sans attendre les 52 images de 9 centièmes, au moins
         jusqu_a(e, lab["oric_frame"])
         assert lire(e, s["level"], 1)[0] == 2
         assert lire(e, s["MaxKidStr"], 1)[0] == lire(e, s["KidStrength"], 1)[0] == 5

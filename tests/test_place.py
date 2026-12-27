@@ -1,4 +1,4 @@
-"""Les blocs SUITE (src/regles.s), VITE (src/vite.s) et COPIES (src/copies.s) prennent la place de code d'origine que le jeu n'atteint jamais."""
+"""Les blocs SUITE (src/regles.s), VITE (src/vite.s), COPIES (src/copies.s), MUSIQUE et AIRS (src/musique.s, src/airs.s) prennent la place de code d'origine que le jeu n'atteint jamais."""
 import sys
 from pathlib import Path
 
@@ -21,7 +21,8 @@ def modules():
 def test_suite_n_est_pas_du_code_d_origine_atteint(modules):
     code, donnees = at.parcourir(modules)
     assert len(code) > 14000
-    for zone in (range(ro.SUITE, ro.SUITE_FIN), range(ro.VITE, ro.VITE_FIN), range(ro.COPIES, ro.COPIES_FIN)):
+    for zone in (range(ro.SUITE, ro.SUITE_FIN), range(ro.VITE, ro.VITE_FIN), range(ro.COPIES, ro.COPIES_FIN),
+                 range(ro.MUSIQUE, ro.MUSIQUE_FIN), range(ro.AIRS, ro.AIRS_FIN)):
         assert not [hex(a) for a in code if a in zone]
         assert not [hex(a) for a in donnees if a in zone]
     subs = modules["SUBS"]
@@ -45,7 +46,8 @@ def test_detours_et_entrees_de_specialk(modules):
     for nom in ("getminleft", "keeptime"):
         o = co.symbole(modules, nom) - adr
         assert octets[o:o + 3] == bytes([0x4C, *(ro.SUITE + 3 * ro.ENTREES_SUITE.index(nom.upper())).to_bytes(2, "little")])
-    assert octets[co.symbole(modules, "cuesong") - adr] == 0x60       # ne tombe plus dans la table de SOUND
+    o = co.symbole(modules, "cuesong") - adr                         # les airs (src/musique.s)
+    assert octets[o] == 0x4C and int.from_bytes(octets[o + 1:o + 3], "little") == ro.MUSIQUE + 6
 
 
 def test_le_temps_vient_du_source_d_origine():

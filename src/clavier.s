@@ -59,4 +59,4 @@ ks_lig: sty VIA_B
 
 kb_bit: .byte 1, 2, 4, 8, $10, $20, $40, $80
 kb_mat: .fill 8
-snd_mix: .byte $7F              ; mélangeur du PSG (registre 7) : $7F silence ; réglé par son.s
+snd_mix: .byte $79              ; mélangeur du PSG (registre 7) : voie A coupée, B et C ouvertes (musique.s règle leur volume) ; réglé par son.s

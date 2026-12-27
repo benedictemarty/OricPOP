@@ -33,7 +33,7 @@ de leur époque.
 | `$8D30-$8E4F` | 288 | remplacements `rts` des modules non portés |  |
 | `$8E50-$9FF7` | 4520 | décor sans personnages, lignes 0 à 112 | 8 |
 | `$A000-$BFFF` | 8192 | écran hires, lignes de texte du bas | |
-| `$C000-$E52A` | 9515 | bibliothèques de l'Oric | 305 |
+| `$C000-$E541` | 9538 | bibliothèques de l'Oric | 282 |
 | `$E65C-$E7CF` | 372 | tampon d'une image de personnage |  |
 | `$E7D0-$EE87` | 1720 | décor, lignes 113 à 155 |  |
 | `$EE88-$F064` | 477 | sons, message, changement de niveau | 3 |
@@ -41,12 +41,14 @@ de leur époque.
 | `$FA30-$FFCF` | 1440 | décor, lignes 156 à 191 | 32 |
 | `$FFF0-$FFFF` | 16 | vecteurs, non utilisés | |
 
-Total libre : 763 octets, en petits morceaux. La pile est en `$0100-$01FF`.
+Total libre : 740 octets, en petits morceaux. La pile est en `$0100-$01FF`.
 
 Blocs logés dans du code d'origine que le jeu n'atteint jamais (`tools/atteint_oric.py` en donne la liste) :
 
 | Adresses | Octets | Contenu | Libres ensuite |
 |---|---|---|---|
 | `$0826-$09A2` | 381 | `src/vite.s` | 191 |
-| `$31F0-$36B8` | 1225 | `src/regles.s` | 159 |
+| `$31F0-$36CF` | 1248 | `src/regles.s` | 136 |
 | `$6EA5-$7100` | 604 | `src/copies.s` | 12 |
+| `$0C73-$0D4F` | 221 | `src/airs.s` | 40 |
+| `$0E8F-$0F6B` | 221 | `src/musique.s` | 99 |

@@ -44,7 +44,12 @@ debut:  sei
         jsr touches             ; une touche tenue depuis le chargement ne compte pas
         lda act
         sta prec
-        jsr m_debut
+        lda MUET                ; choix gardé d'une partie à l'autre
+        cmp #$A5
+        bne +
+        lda #0
+        sta son
++       jsr m_debut
         jsr menu
         lda #$40
         sta VIA_ACR
@@ -165,7 +170,12 @@ ch_mus: lda son
         sta son
         bne +
         jsr silence
-+       jmp menu
++       lda #0                  ; le jeu et les scènes le lisent aussi
+        ldx son
+        bne +
+        lda #$A5
++       sta MUET
+        jmp menu
 
 ; --- lancement du jeu ---
 jouer:  lda #0
@@ -180,9 +190,15 @@ jouer:  lda #0
         sta CHOIX
         eor #$5A
         sta CHOIX+1
-        ldx #3                  ; le chargeur lira BOOT.BIN
--       lda t_boot,x
+        ldy #3                  ; le chargeur lira BOOT.BIN ; au niveau 1, la scène d'ouverture d'abord (elle le lit ensuite)
+        lda niveau
+        cmp #1
+        bne +
+        ldy #7
++       ldx #3
+-       lda t_boot,y
         sta B_NOM+7,x
+        dey
         dex
         bpl -
         lda #<s_charge
@@ -211,7 +227,7 @@ j_err:  ldx #0
         lda #<s_cle
         ldx #>s_cle
         jmp j_ecr
-t_boot: .text "BOOT"
+t_boot: .text "BOOTSC90"
 
 ; --- affichage du menu ---
 seule:  sta chr                 ; le texte A/X, seul

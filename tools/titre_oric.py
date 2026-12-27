@@ -102,7 +102,7 @@ def segments(niveau, chargeur):
     d = Path(tempfile.mkdtemp(prefix="titre-"))
     (d / "titre.bin").write_bytes(b"".join(blocs))
     valeurs = {"DONNEES": DONNEES, "POLICE": adresses[0], "RUN_W": larg, "RUN_H": HAUT_COURSE, "RUN_Y": SOL - HAUT_COURSE, "NIVEAU0": niveau,
-               "CHOIX": ro.CHOIX, "B_RELIRE": chargeur["relire"], "B_OP": chargeur["op"], "B_FERMER": chargeur["fermer"], "B_FD": chargeur["fd"],
+               "CHOIX": ro.CHOIX, "MUET": ro.MUET, "B_RELIRE": chargeur["relire"], "B_OP": chargeur["op"], "B_FERMER": chargeur["fermer"], "B_FD": chargeur["fd"],
                "B_NOM": chargeur["nom"], "B_NOM_L": chargeur["nom_fin"] - chargeur["nom"]}
     source = (RACINE / "src/titre.s").read_text(encoding="utf-8")
     (d / "titredata.inc").write_text("".join(f"{n} = {v}\n" for n, v in valeurs.items()))

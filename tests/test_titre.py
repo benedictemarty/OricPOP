@@ -119,7 +119,7 @@ def test_menu_choix_niveau_musique_commandes(titre):
     assert titre.var("niveau") == 2
     titre.touche("bas")
     titre.touche("return")
-    assert titre.var("son") == 0
+    assert titre.var("son") == 0 and titre.lire(ro.MUET, 1) == b"\xA5"      # le jeu et les scènes le lisent
     psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
     assert (psg["r8"], psg["r9"], psg["r10"]) == ("00", "00", "00")
 
@@ -151,6 +151,20 @@ def test_jouer_lance_le_niveau_choisi(titre, niveau):
     titre.e.tourner(3_000_000)                                # la page zéro est partagée avec le dessin : on attend un instant où elle est lisible
     assert titre.e.tourner(4_000_000, pret) and titre.lire(0xBFDF, 1) == bytes((30,))
     assert titre.lire(ro.CHOIX, 1)[0] != niveau               # choix oublié : la mort ou une nouvelle partie n'y reviennent pas
+
+
+def test_niveau_1_scene_d_ouverture_puis_jeu(titre):
+    """JOUER au niveau 1 : la scène du vizir, avec sa musique, est passée par RETURN ; le jeu commence."""
+    import scenes_oric as sc
+    octets = (bo.co.CLE / "POP/SC90.BIN").read_bytes()
+    titre.touche("espace")
+    assert titre.e.tourner(60_000_000, lambda: titre.lire(0x0600, 0x80) == octets[6:6 + 0x80] and titre.lire(sc.TABLE, 4) in octets), "pas de scène"
+    titre.e.tourner(1_500_000)
+    psg = dict(kv.split("=") for kv in titre.e.cmd("peek psg").split()[1:] if kv.startswith("r"))
+    assert psg["r7"] == "79" and int(psg["r9"], 16) > 0
+    titre.e.cmd("keys \\n")
+    level = bo.co.symbole(ro.construire(), "level")
+    assert titre.e.tourner(15_000_000, lambda: titre.lire(0xC000, 1) == b"\x4C" and titre.lire(level, 1) == b"\1")
 
 
 def test_jeu_absent_message_puis_demarrage(jeu, titre):

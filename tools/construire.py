@@ -8,6 +8,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import phosphoric as ph  # noqa: E402
 import etat_oric as et  # noqa: E402
+import musique_oric as mu  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 import sons_oric as sn  # noqa: E402
 
@@ -83,7 +84,7 @@ def texte_symboles(modules):
     return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
             + "".join(f"FA_{n} = ${modules['FRAMEADV'][2][n]:04x}\n" for n in NOMS_FA)
             + "ADR_NIV = $02F8\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
-            + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n" + et.macro())
+            + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n" + et.macro() + mu.macro())
 
 
 def niveau_brut(niveau, salle=0, depart=None):
@@ -115,7 +116,7 @@ def assembler_jeu(modules, dossier, niveau, jeu=True, dessin=True, trames=0, cad
 
 
 def assembler_bloc(modules, nom="regles"):
-    """(octets, étiquettes) de src/regles.s (bloc SUITE) de src/vite.s (VITE) ou de src/copies.s (COPIES)."""
+    """(octets, étiquettes) de src/regles.s (bloc SUITE) de src/vite.s (VITE) de src/copies.s (COPIES) ou de src/musique.s (MUSIQUE)."""
     with tempfile.TemporaryDirectory(prefix="bloc-") as d:
         (Path(d) / "symboles.inc").write_text(texte_symboles(modules))
         b, lab = ph.assembler(RACINE / f"src/{nom}.s", definitions(), include=d)
@@ -130,7 +131,8 @@ def blocs(modules):
     les modules."""
     cle = texte_symboles(modules)
     if cle not in _blocs:
-        _blocs[cle] = [(adr, assembler_bloc(modules, nom)[0]) for adr, nom in ((ro.SUITE, "regles"), (ro.VITE, "vite"), (ro.COPIES, "copies"))]
+        _blocs[cle] = [(adr, assembler_bloc(modules, nom)[0]) for adr, nom in ((ro.SUITE, "regles"), (ro.VITE, "vite"), (ro.COPIES, "copies"), (ro.MUSIQUE, "musique"),
+                                                                       (ro.AIRS, "airs"))]
     return _blocs[cle]
 
 
