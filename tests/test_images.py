@@ -67,7 +67,7 @@ def test_fichier_salle_relecture(data):
     for (table, idx), (larg, haut, octets) in lu.items():
         img = tables[table][idx - 1]
         assert (larg, haut) == (img.width, img.height)
-        assert octets == io.vers_octets(io.reduire(img, "diffusion"))
+        assert octets == io.vers_octets(io.reduire(img, "seuil" if (table, idx) in io.NETTES else "diffusion"))
 
 
 def test_fichier_couvre_toutes_les_entrees_de_sure(data):
@@ -79,7 +79,7 @@ def test_fichier_couvre_toutes_les_entrees_de_sure(data):
 
 
 def test_les_salles_tiennent_dans_leur_zone_de_xram(data):
-    """Fichier d'au plus 6 Ko (X_SALLE à X_GARDE) ; toutes les images de la salle y sont, même au niveau 9 salle 5, la plus grosse."""
+    """Fichier d’au plus 6 912 octets (X_SALLE à X_GARDE) ; toutes les images de la salle y sont, même au niveau 9 salle 5, la plus grosse."""
     pires = 0
     for niveau in range(1, 15):
         for salle in (1, 5, 12, 18, 24):                 # échantillon (la génération complète est dans main())

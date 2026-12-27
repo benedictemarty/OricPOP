@@ -131,8 +131,8 @@ def test_jouer_lance_le_niveau_choisi(titre, niveau):
     depart = (LEVELS_DIR / f"LEVEL{niveau}").read_bytes()[2048 + 64]
     pret = lambda: titre.lire(0xC000, 1) == b"\x4C" and titre.lire(s("level"), 1)[0] == niveau and titre.lire(s("VisScrn"), 1)[0] == depart
     assert titre.e.tourner(120_000_000, pret)
-    titre.e.tourner(3_000_000)
-    assert pret() and titre.lire(0xBFDF, 1) == bytes((30,))
+    titre.e.tourner(3_000_000)                                # la page zéro est partagée avec le dessin : on attend un instant où elle est lisible
+    assert titre.e.tourner(4_000_000, pret) and titre.lire(0xBFDF, 1) == bytes((30,))
     assert titre.lire(ro.CHOIX, 1)[0] != niveau               # choix oublié : la mort ou une nouvelle partie n'y reviennent pas
 
 

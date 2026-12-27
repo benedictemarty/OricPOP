@@ -1,11 +1,13 @@
 """Construction du jeu (src/main.s) : assemblage, contenu de la RAM au lancement et fichiers de la clé USB. Utilisé par
 run_oric.py, boot_oric.py, fin_oric.py, mesure_trames.py et par les essais."""
 import sys
+import tempfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE / "tools"))
 import phosphoric as ph  # noqa: E402
+import etat_oric as et  # noqa: E402
 import relocate_oric as ro  # noqa: E402
 import sons_oric as sn  # noqa: E402
 
@@ -29,7 +31,9 @@ NOMS = ["playback", "zerosound", "soundtable", "DoShad", "level", "NextLevel", "
         "CharScrn", "animchar", "gravity", "addfall", "setupchar", "getedges", "firstguard", "checkbarr", "collisions",
         "checkgate", "checkfloor", "checkpress", "checkspikes", "checkimpale", "checkslice", "shakeloose", "SaveKid",
         "checkstrike", "checkstab", "chgmeters", "cutcheck", "cutguard", "cutplan", "CUTTIMER", "zeropeels", "zerored", "origstrength", "kbdX", "kbdY", "BTN0",
-        "clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL", "CharPosn"]
+        "clrF", "clrB", "clrU", "clrD", "clrbtn", "JSTKX", "JSTKY", "btn", "clrSEL", "clrDESEL", "CharPosn",
+        "addmobs", "addsfx", "rnd", "entrance", "dispmsg", "SHOWTIME", "getlevelno", "message", "msgtimer", "timerequest", "milestone",
+        "FrameCount", "NextTimeMsg", "KidLife", "KidY", "KidStrength", "MaxKidStr", "OppStrength", "exitopen"]
 PREFERES = {"DoShad": "TOPCTRL"}      # symboles définis dans deux modules : celui de ce module est l'adversaire du jeu
 
 
@@ -73,7 +77,7 @@ def texte_symboles(modules):
     gs = ", ".join(str(io.numero_garde(n)) for n in range(15))
     return ("".join(f"POP_{n} = ${symbole(modules, n):04x}\n" for n in NOMS)
             + "ADR_NIV = $02F8\n" + f"BLUEPRINT = ${ro.DONNEES['blueprnt']:04x}\n" + f"MAC_BG .macro\n.byte {bg}\n.endm\nMAC_GS .macro\n.byte {gs}\n.endm\n"
-            + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n")
+            + "MAC_SONS .macro\n" + "\n".join(sn.lignes()[0]) + "\n.endm\nMAC_TONS .macro\n" + "\n".join(sn.lignes()[1]) + "\n.endm\n" + et.macro())
 
 
 def niveau_brut(niveau, salle=0, depart=None):
@@ -104,10 +108,18 @@ def assembler_jeu(modules, dossier, niveau, jeu=True, dessin=True, trames=0, cad
     return ph.assembler_en_deux(SOURCE, definitions(niveau, jeu, dessin, trames, cadence, touche), dossier, dessin)
 
 
+def assembler_regles(modules):
+    """(octets, étiquettes) de src/regles.s."""
+    with tempfile.TemporaryDirectory(prefix="regles-") as d:
+        (Path(d) / "symboles.inc").write_text(texte_symboles(modules))
+        b, lab = ph.assembler(RACINE / "src/regles.s", definitions(), include=d)
+        return b.read_bytes(), lab
+
+
 def segments(modules, niveau, brut, libs, programme):
     """Ce qui doit être en RAM au lancement : [(adresse, octets)]. Sans bibliothèques (LIBS = None) : essai sans dessin."""
     s = [(adr, octets) for adr, octets, _ in modules.values()]
-    s += [ro.stubs(bool(libs)), (ro.DONNEES["blueprnt"], bytes(brut))]
+    s += [ro.stubs(bool(libs)), (ro.SUITE, assembler_regles(modules)[0]), (ro.DONNEES["blueprnt"], bytes(brut))]
     if libs:
         s.append((ro.HAL, Path(libs).read_bytes()))
     s.append((ro.HARNAIS, Path(programme).read_bytes()))

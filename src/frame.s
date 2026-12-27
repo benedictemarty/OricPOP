@@ -10,6 +10,7 @@ oric_frame:
         jsr POP_playback              ; sons demandés à l'image précédente (SOUND d'origine : PLAYBACK puis ZEROSOUND)
         jsr POP_zerosound
         jsr LIRE_TOUCHES              ; touches : POP_kbdX, POP_kbdY, POP_BTN0 (défini par l'inclusion : oric_input ou oric_input_map)
+        jsr POP_rnd
         lda #0
         sta POP_ChgKidStr
         sta POP_ChgOppStr
@@ -54,10 +55,12 @@ of_sk:  jsr POP_SaveKid
         jsr POP_DoShad                ; adversaire (garde) : AUTO (ShadCtrl), puis sa physique
         jsr POP_checkstrike
         jsr POP_checkstab
+        jsr POP_addsfx                ; choc des épées
         jsr POP_chgmeters
         jsr POP_cutcheck
         jsr POP_PrepCut
         jsr POP_cutguard
+        jsr SUITE_REGLES                 ; sorties des niveaux 6 et 12, temps, ligne d'état (src/regles.s)
         lda POP_cutplan             ; changement de salle : décor complet
         beq of_r
         lda #0
@@ -69,6 +72,7 @@ of_r:   lda POP_redrawflg           ; redessin forcé (écran retourné)
         beq of_fast
         dec POP_redrawflg
 oric_redessin:                      ; décor complet, puis personnages (sans la logique)
+        jsr SUITE_OUBLI               ; l'écran effacé, la ligne d'état est à refaire
 of_bg:  lda POP_VisScrn
         cmp oric_salle              ; autre salle que celle des images en mémoire : on charge POP/NNSS.BIN
         beq of_ok
@@ -86,6 +90,7 @@ of_fast:
         jsr POP_ZEROLSTS            ; DoFast d'origine : les personnages
         lda POP_VisScrn
         sta POP_SCRNUM
+        jsr POP_addmobs               ; planches en chute
         jsr POP_addchars
         jsr POP_fast
         lda cad_sk                  ; l'image précédente n'a pas été dessinée : on dessine

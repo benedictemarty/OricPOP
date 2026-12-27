@@ -33,6 +33,11 @@ OMBRE2, OMBRE2_LIGNES = NIVEAU - 43 * 40, 43
 OMBRE3 = 0xFA30        # après AUTO : 36 lignes, jusqu'à $FFCF
 IMG_BUF = OMBRE2 - 372 # une image de personnage : 2 + 9 x 41 = 371 octets au plus
 CHOIX = 0x02FA         # niveau choisi au menu (src/titre.s), suivi de son complément à $5A ; lu une fois par src/main.s
+# règles de la partie et ligne d'état (src/regles.s), à la place d'effets de SUBS jamais atteints sur l'Oric (de ptorchx à initit :
+# tests/test_place.py le vérifie) ; en tête, sa table de sauts
+SUITE, SUITE_FIN = 0x31F0, 0x3758
+ENTREES_SUITE = ("SUITE_REGLES", "SUITE_DEBUT", "SUITE_ENTREE", "SUITE_SAUVER", "SUITE_NOUVELLE", "GETMINLEFT", "KEEPTIME", "CONTINUEMSG", "PRINTLEVEL", "TIMELEFTMSG",
+                 "SUITE_OUBLI")
 HAL = 0xC000           # bibliothèques de l'Oric (dessin, décor, lay, loci, hal) : 6731 octets, tables alignées sur une page
 
 # Les modules d'origine se suivent sans trou (l'original lui-même place FRAMEADV en $1290 : aucun besoin d'alignement
@@ -53,8 +58,8 @@ STUBS_TAILLE = 0x120
 ZONES = [("imlists", 0xA00), ("salle0", 256), ("blueprnt", 2304), ("redbufs", 310), ("mobtables", 0xF0),
          ("savedgame", 6), ("textline", 40), ("stubs", STUBS_TAILLE)]
 # modules de l'original remplacés par des « rts » (tables de sauts de 3 octets), au sein du bloc `stubs`
-# (tables de sauts : AUTO 0x24, SPECIALK 0x30, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
-STUB_DECALAGES = {"specialk": 0x30, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
+# (tables de sauts : SPECIALK 0x42, SOUND 3, msys 6, MASTER 0x60, HIRES 0x40 octets au plus)
+STUB_DECALAGES = {"specialk": 0x10, "sound": 0x60, "msys": 0x70, "master": 0x80, "hires": 0xE0}
 # une équivalence qui en suit une autre (FRAMEDEF.asm nomme `bof` ce que les autres nomment `seqtable`)
 # entrées de la table de sauts de SPECIALK reprises du code d'origine : position dans la table de hooks.s -> position dans SPECIALK
 ENTREES_SPECIALK = {1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 1}     # facejstk, saveselect, loadselect, savedesel, loaddesel, initinput, clrjstk
@@ -100,7 +105,8 @@ OMBRE1 = FIN_BAS
 OMBRE1_LIGNES = (0xA000 - OMBRE1) // 40
 OMBRE3_LIGNES = 192 - OMBRE1_LIGNES - OMBRE2_LIGNES
 DEFINITIONS = {"CHOIX": CHOIX, "HARNAIS": HARNAIS, "NIVEAU": NIVEAU, "IMG_BUF": IMG_BUF, "OMBRE1": OMBRE1, "OMBRE2": OMBRE2, "OMBRE2_FIN": NIVEAU,
-               "OMBRE3": OMBRE3}      # adresses passées à l'assembleur (-D) : définies ici seulement
+               "OMBRE3": OMBRE3, "SUITE": SUITE, "SUITE_FIN": SUITE_FIN,
+               **{n: SUITE + 3 * i for i, n in enumerate(ENTREES_SUITE) if n.startswith("SUITE_")}}      # adresses passées à l'assembleur (-D) : définies ici seulement
 # toutes les variables d'origine de $200-$3FF (page 2 et page 3 de l'Apple) vont à partir de VARS, décalage conservé
 VIRTUELS = {f"${a:x}": VARS + a - 0x200 for a in (0x200, 0x212, 0x300, 0x320, 0x3C0, 0x3F0)}
 
@@ -146,12 +152,21 @@ def reecrire(texte, nom):
     return texte
 
 
-def detourner(octets, sym):
-    """TOPCTRL assemblé, avec un saut vers le bloc NIVEAU en tête de chaque routine de SORTIES (taille inchangée)."""
+# routines d'origine remplacées : (module, étiquette) -> adresse de la nouvelle, ou None (rts). Les messages et les points de vie sont
+# dans la ligne d'état (src/regles.s) : les cases du décor qui les portaient n'ont plus à être redessinées
+DETOURS = {("TOPCTRL", nom): NIVEAU + ENTREES_NIVEAU + entree for nom, entree in SORTIES.items()}
+DETOURS.update({("GAMEBG", nom): SUITE + 3 * ENTREES_SUITE.index(nom) for nom in ("CONTINUEMSG", "PRINTLEVEL", "TIMELEFTMSG")})
+DETOURS.update({("MISC", nom): None for nom in ("MARKKIDMETER", "MARKOPPMETER")})
+
+
+def detourner(nom, octets, sym):
+    """Module assemblé, avec un saut (ou un rts) en tête de chaque routine de DETOURS (taille inchangée)."""
     octets = bytearray(octets)
-    for nom, entree in SORTIES.items():
-        o = sym[nom] - MODULES["TOPCTRL"][1]
-        octets[o:o + 3] = bytes([0x4C, *(NIVEAU + ENTREES_NIVEAU + entree).to_bytes(2, "little")])
+    for (module, etiquette), cible in DETOURS.items():
+        if module == nom:
+            o = sym[etiquette] - MODULES[nom][1]
+            neuf = b"\x60" if cible is None else bytes([0x4C, *cible.to_bytes(2, "little")])
+            octets[o:o + len(neuf)] = neuf
     return bytes(octets)
 
 
@@ -164,6 +179,9 @@ def stubs(son=False):
     for entree, i in ENTREES_SPECIALK.items():
         o = STUB_DECALAGES["specialk"] + 3 * i
         octets[o:o + 3] = bytes([0x4C, *(HAL + 3 * entree).to_bytes(2, "little")])
+    for entree, nom in ((13, "GETMINLEFT"), (14, "KEEPTIME")):      # le temps (src/regles.s)
+        o = STUB_DECALAGES["specialk"] + 3 * entree
+        octets[o:o + 3] = bytes([0x4C, *(SUITE + 3 * ENTREES_SUITE.index(nom)).to_bytes(2, "little")])
     if son:     # sons (src/son.s, en tête du bloc NIVEAU) : ZEROSOUND, ADDSOUND (entrées de SPECIALK), PLAYBACK (entrée de SOUND)
         for o, entree in ((STUB_DECALAGES["specialk"] + 6, 0), (STUB_DECALAGES["specialk"] + 9, 3), (STUB_DECALAGES["sound"], 6)):
             octets[o:o + 3] = bytes([0x4C, *(NIVEAU + entree).to_bytes(2, "little")])
@@ -202,8 +220,7 @@ def _construire(modules, sortie):
         if r.returncode:
             raise RuntimeError(f"{nom} : {r.stderr[:2000]}")
         sym, binaire = symboles(sortie / f"{nom}.sym"), sortie / f"{nom}.bin"
-        if nom == "TOPCTRL":
-            binaire.write_bytes(detourner(binaire.read_bytes(), sym))
+        binaire.write_bytes(detourner(nom, binaire.read_bytes(), sym))
         resultat[nom] = (MODULES[nom][1], binaire.read_bytes(), sym)
     return resultat
 

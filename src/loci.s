@@ -24,8 +24,8 @@ OP_READ_XRAM = $17
 O_RDONLY     = $01
 X_PERSO  = $0000            ; (mêmes valeurs dans tools/images_oric.py, vérifiées par tests/test_xram.py)
 X_MARQUE = $07FC            ; « POP! » : entrée 63 de la table 5, qui n'a pas d'images
-X_SALLE  = $8400
-X_GARDE  = $9C00
+X_SALLE  = $8200
+X_GARDE  = $9D00
 X_TMP    = $B400
         .weak
 IMG_BUF = $E65C             ; 372 octets : une image de personnage (largeur, hauteur, pixels ; 371 octets au plus)

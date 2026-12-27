@@ -31,7 +31,7 @@ sys.path.insert(0, str(POP_NEO / "tools"))
 from popdata import imgtab, room  # noqa: E402
 
 # plan de la XRAM (mêmes valeurs dans src/loci.s) ; $8000-$81FF (réglages du menu de la LOCI) et $BFFC-$FFFF ne sont pas à nous
-X_PERSO, X_MARQUE, X_SALLE, X_GARDE, X_TMP, X_FIN = 0x0000, 0x07FC, 0x8400, 0x9C00, 0xB400, 0xBFFC
+X_PERSO, X_MARQUE, X_SALLE, X_GARDE, X_TMP, X_FIN = 0x0000, 0x07FC, 0x8200, 0x9D00, 0xB400, 0xBFFC
 MARQUE = b"POP!"
 PAGES_PERSO = {0: 0, 1: 2, 2: 4, 4: 6, 6: 8}      # page du répertoire de chaque table commune (la page 7 : table 5, sans images)
 
@@ -106,11 +106,17 @@ def vers_octets(lignes):
 FLAMMES = (0x52, 0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x63, 0x64)
 
 
+# images réduites au seuil, octet par octet, au lieu de la diffusion : le code d'origine en redessine une partie par-dessus une autre
+# (encadrement et porte de sortie, herse) ; la diffusion, qui dépend des pixels voisins, rendait différemment un même motif et
+# laissait une trace que l'original n'a pas (tools/rejeu_oric.py, tests/test_rejeu.py)
+NETTES = {(0, k) for k in (0x0B, 0x0C, 0x37, 0x43, 0x44, 0x4D, 0x4E, 0x4F, 0x50, 0x6C, 0x6D, 0x6E)}
+
+
 def images_de_salle(niveau, salle, data=None):
     """Ensemble trié des (table, index) de décor utilisés par la salle (listes bg, mid, fore de SURE), et de ceux qu'elle peut demander
     ensuite : flammes, états d'une herse ou d'une planche branlante."""
-    listes = room.build_lists(niveau, salle, data)
-    images = {(e.image >> 7, e.image & 0x7F) for g in (listes.back, listes.mid, listes.fore) for e in g}
+    data = data or room.Data()
+    images = {(e.image >> 7, e.image & 0x7F) for listes in _etats(niveau, salle, data) for g in (listes.back, listes.mid, listes.fore) for e in g}
     # une torche change de flamme à chaque image : si la salle en a une, il faut les 9 images de flamme
     flammes = {(0, f) for f in FLAMMES}
     if images & flammes:
@@ -126,6 +132,65 @@ def images_de_salle(niveau, salle, data=None):
         if images & bord:
             images |= bord
     return sorted(images)
+
+
+# états que le code d'origine peut donner à une case pendant le jeu (GAMEEQ : numéros des pièces)
+VIDE, SOL, PIQUES, PLAQUE_BAS, PLAQUE, FIOLE, BRANLANTE, MIROIR, GRAVATS, PLAQUE_HAUT, TRANCHOIR, OSSEMENTS, EPEE = 0, 1, 2, 5, 6, 10, 11, 13, 14, 15, 18, 21, 22
+PLAQUES = (PLAQUE_BAS, PLAQUE, PLAQUE_HAUT)
+
+
+def _autres_etats(piece, etat):
+    """[(pièce, état)] que la case peut prendre, hors ce que traitent _images_herse, _images_planche et FLAMMES."""
+    if piece == TRANCHOIR:                       # lames ; bit 7 : taché
+        return [(piece, k | t) for k in range(7) for t in (0, 0x80)]
+    if piece == PIQUES:
+        return [(piece, k) for k in range(10)] + [(piece, 0x80)]
+    if piece == FIOLE:                           # bulles ; bue : un sol
+        return [(piece, etat & 0xE0 | k) for k in range(9)] + [(SOL, 0), (SOL, 1)]
+    if piece == EPEE:
+        return [(piece, 0), (piece, 1), (SOL, 0), (SOL, 1)]
+    if piece == BRANLANTE:                       # tombée : le vide
+        return [(VIDE, 0), (VIDE, 1)]
+    if piece == OSSEMENTS:                       # le squelette se lève
+        return [(SOL, 0), (SOL, 1)]
+    if piece in PLAQUES:                         # enfoncée ou relevée (getobjid)
+        return [(PLAQUE_BAS, etat), (PLAQUE, etat), (SOL, 0)]
+    return []
+
+
+def _etats(niveau, salle, data):
+    """Listes de dessin de la salle au départ, puis dans les états que ses cases (et celles de ses voisines) peuvent prendre : chaque
+    passage donne à toutes les cases leur k-ième autre état. Une planche qui tombe laisse des gravats sur une case de sa colonne."""
+    from popdata import level
+    brut = level.load(niveau)
+
+    def dessous_d_une_planche(scrn, case):
+        """Une planche branlante au-dessus de la case, dans la salle ou dans les deux salles au-dessus ?"""
+        for _ in range(3):
+            if not scrn:
+                return False
+            if any(brut.room(scrn).tiles[k].piece == BRANLANTE for k in range(case - 10, -1, -10)):
+                return True
+            scrn, case = brut.room(scrn).up, 30 + case % 10
+        return False
+
+    class Variante(room.Room):
+        rang = -1
+
+        def getobjid(self, scrn, y):
+            piece, etat = super().getobjid(scrn, y)
+            if self.rang < 0 or not scrn:
+                return piece, etat
+            autres = _autres_etats(piece, etat)
+            if piece not in (VIDE, 4, 16, 17, 19, 20) and dessous_d_une_planche(scrn, y):
+                autres.append((GRAVATS, 0))
+            if (niveau, scrn, y) == (4, 4, 4):       # mirappear : le miroir du niveau 4
+                autres += [(MIROIR, k) for k in range(3)]
+            return autres[self.rang % len(autres)] if autres else (piece, etat)
+    for rang in range(-1, 16):
+        v = Variante(data, brut, niveau, salle)
+        v.rang = rang
+        yield v.build()
 
 
 def _images_herse(data):
@@ -155,7 +220,7 @@ def fichier_salle(niveau, salle, data=None, methode="diffusion"):
     images = []
     for table, idx in images_de_salle(niveau, salle, data):
         img = tables[table][idx - 1]
-        images.append((512 * table + 4 * idx, img.width, img.height, vers_octets(reduire(img, methode))))
+        images.append((512 * table + 4 * idx, img.width, img.height, vers_octets(reduire(img, "seuil" if (table, idx) in NETTES else methode))))
     f = assembler_xram(X_SALLE, 4, images)
     assert len(f) <= X_GARDE - X_SALLE, (niveau, salle, len(f))
     return f

@@ -515,8 +515,8 @@ la XRAM de la LOCI (64 Ko), lue par RW0 :
 |---|---|---|
 | `$0000-$7F86` | personnages communs (tables 0, 1, 2, 4, 6) | `POP/0000.BIN` |
 | `$8000-$81FF` | laissé à la LOCI : réglages de son menu | |
-| `$8400-$9BFF` | décor de la salle | `POP/NNSS.BIN` |
-| `$9C00-$B3FF` | adversaire du niveau | `POP/0001.BIN` à `0005.BIN` |
+| `$8200-$9CFF` | décor de la salle | `POP/NNSS.BIN` |
+| `$9D00-$B3FF` | adversaire du niveau | `POP/0001.BIN` à `0005.BIN` |
 | `$B400-$BFFB` | passage des fichiers copiés en RAM (niveau) | `POP/NN00.BIN` |
 
 - Chaque fichier commence par ses répertoires : largeur, hauteur et adresse des pixels à 4 x numéro d'image. Une image se trouve en une lecture (avant : recherche linéaire dans l'en-tête).
@@ -584,3 +584,30 @@ chargeur, resté en `$0500` ; l'image reste à l'écran pendant ce temps.
 - Musique : air original de Neo6502POP, sur trois voies du PSG (mélodie, basse, percussion en bruit). Rythme donné par T1 du VIA, 100 fois par seconde. Vérifiée sur les registres, pas à l'oreille.
 - Fichier du jeu absent : le titre l'annonce et recommence (le message du chargeur ne se lit qu'en mode texte). Une lecture qui échoue au milieu du fichier n'a pas de message lisible.
 - Tests : `tests/test_titre.py`, `tests/test_boot.py`.
+
+### E15-2 : règles de la partie et ligne d'état (US-016)
+
+L'original tient ces règles dans sa boucle principale (`TOPCTRL` : `NextFrame`, `LoadNext1`, `RESTART`), que l'Oric remplace. Elles manquaient ; `src/regles.s` les reprend :
+
+- niveau 6 : tomber de la salle 1 mène au niveau 7 ; niveau 12 : la salle 23 mène au niveau 13, sans l'annoncer ;
+- le maximum de points de vie est gardé au niveau suivant ; après une mort, on repart avec celui du début du niveau (ou celui du passage de la première herse du niveau 3) ;
+- 60 minutes pour finir, code d'origine (`tools/temps_oric.py` extrait `GETMINLEFT` et `KEEPTIME` de SPECIALK) : 725 images par « minute », soit 60,4 s à 12 images par seconde. Temps
+  écoulé avant le niveau 13 : nouvelle partie. Le temps ne s'arrête pas quand le jeu ralentit moins de 12 images de logique par seconde : la « minute » s'allonge d'autant ;
+- la porte d'entrée se referme (`entrance`), les épées sonnent (`addsfx`), les planches en chute sont dessinées (`addmobs`).
+
+La traduction `m_sec = min // 60` de Neo6502POP vaut 5 et non 12 : en 64tass, `//` est le modulo. `temps_oric.py` la corrige ; Neo6502POP n'a pas été modifié.
+
+**Ligne d'état** (lignes 192 à 198, sous l'image) : points de vie du prince à gauche, de l'adversaire à droite, message au milieu (niveau, minutes ou secondes restantes, « TAPEZ ESPACE »).
+L'original les dessine sur l'image. Ici, ils ne coûtent ni redessin de décor ni place dans le compositeur ; elle n'est récrite que lorsqu'elle change.
+
+**Place** : `tools/atteint_oric.py` parcourt le code d'origine depuis les appels de `src/`. Environ 5 Ko de GRAFIX, SUBS, TOPCTRL, GAMEBG et MISC ne sont jamais atteints (disque, musique, écrans
+de l'Apple II). `regles.s` occupe 1,2 Ko de SUBS (`SUITE`) ; `tests/test_place.py` vérifie qu'aucun code atteint ne s'y trouve.
+
+### E15-3 : écarts entre l'écran animé et le redessin complet (US-019)
+
+`tools/rejeu_oric.py` relève les listes de dessin de chaque image dans l'émulateur et les redessine en Python, avec les images de l'Apple II puis avec celles de l'Oric. Sur 84 scènes :
+
+- **Images manquantes** : le fichier d'une salle ne contenait que les images de son état de départ. Le tranchoir du niveau 3 n'avait qu'une position, des piques, des bulles et le trou des planches tombées
+  n'étaient pas dessinés. `images_oric.py` parcourt maintenant tous les états que chaque case peut prendre. Le plus gros fichier passe à 6 806 octets, d'où `X_SALLE` en `$8200` et `X_GARDE` en `$9D00`.
+- **Porte et herse** : la diffusion d'erreur rendait différemment un même motif selon l'image qui le porte. Ces 12 images sont réduites au seuil, octet par octet.
+- Restent 3 scènes, (10, 8), (13, 1) et (14, 3) : l'écart y existe aussi avec les images d'origine, il vient donc du jeu lui-même (6 cellules de plus sur l'Oric dans la deuxième).

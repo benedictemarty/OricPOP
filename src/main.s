@@ -55,9 +55,11 @@ rn_ok:  sta lv_niv
 ; Sorties du code d'origine : fin de partie (niveau 1), mort (niveau en cours : NextLevel = level) et niveau suivant.
 ; Le niveau est relu sur la clé (l'état des herses, gardes et potions a changé), puis le début de niveau remet la pile à zéro.
 rn_partie:
-        lda #1
-        sta POP_NextLevel
+        jsr SUITE_NOUVELLE
+        jmp rn_choisi
 rn_relance:
+        jsr SUITE_SAUVER              ; points de vie, temps (src/regles.s)
+rn_choisi:
         jsr rn_niveau
         jmp HARNAIS                ; jmp redebut
         .else
@@ -105,7 +107,7 @@ debut:  sei
         cpx #LEVELNO
         beq redebut
         stx POP_NextLevel
-        jmp rn_relance
+        jmp rn_choisi
         .endif
 redebut:
         lda #$80                  ; overlay Microdisc : RAM en $C000-$DFFF
@@ -155,9 +157,9 @@ redebut:
         lda #1
         sta POP_soundon
         jsr POP_initCDbuf
-        lda #3                    ; initmaxstr : 3 points de vie
-        sta POP_origstrength
+        jsr SUITE_DEBUT               ; points de vie et temps gardés d'un niveau à l'autre
         jsr POP_startkid
+        jsr SUITE_ENTREE              ; porte d'entrée, annonce du niveau
         lda POP_KidScrn           ; FirstFrame : cutscrn <- KidScrn, puis PrepCut
         sta POP_cutscrn
         #zero POP_VisScrn
@@ -176,6 +178,7 @@ deco:
         jsr POP_ZEROLSTS           ; DoFast d'origine : les personnages
         lda POP_VisScrn
         sta POP_SCRNUM
+        jsr POP_addmobs
         jsr POP_addchars
         jsr POP_fast
         jsr oric_drawall           ; liste mid seule : bg et fg sont vides

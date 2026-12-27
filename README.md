@@ -18,7 +18,8 @@ Version : `0.3.0` (le jeu démarre seul et se joue : déplacements, salles, comb
 | Mort du prince : ESPACE relance le niveau | fait, sans message à l'écran |
 | Clé USB illisible : message et nouvel essai | fait |
 | Écran titre, menu (niveau, musique, commandes) et musique du titre | fait |
-| Messages en jeu, musiques du jeu, scènes de la princesse | à faire |
+| Points de vie, messages, limite de 60 minutes, sorties de tous les niveaux | fait |
+| Musiques du jeu, scènes de la princesse | à faire |
 | Sorties particulières des niveaux 6 et 12, limite de temps | à faire |
 | Passage de la victoire (niveau 14) au programme de fin | à faire : la victoire ramène au niveau 1 |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
