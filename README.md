@@ -25,6 +25,7 @@ Version : `0.8.0` (écran titre et menu, puis le jeu : déplacements, salles, co
 | Bruitages d'origine (`SOUND.S`), claquement par claquement | faits |
 | Airs du jeu (danger, potion, victoire, escalier, mort...) | faits : airs originaux, la musique d'origine n'est pas publiée |
 | Victoire (niveau 14) : épilogue, puis retour à l'écran titre | fait |
+| Oric-1 (ROM BASIC 1.0) | essayé à la main sous Phosphoric : titre, menu, scène du vizir, niveaux 1 et 4 ; les essais automatiques n'utilisent que l'Atmos |
 | Essai sur un Oric réel avec LOCI | jamais fait : tout est vérifié sous Phosphoric seulement |
 
 Aucune partie n'a été jouée du début à la fin : les essais automatiques couvrent des situations choisies. Le détail est dans `docs/agile/BACKLOG.md`.
@@ -45,6 +46,7 @@ Aucune partie n'a été jouée du début à la fin : les essais automatiques cou
 | `make run_oric LEVEL=4` | charge le jeu directement en mémoire, sans passer par la cassette |
 | `make run_fin` | l'épilogue seul (`FIN.TAP`) : ciel de nuit, le prince et la princesse s'étreignent |
 | `make carte` | réécrit la carte mémoire `docs/CARTE.md` |
+| `make jaquettes` | refait les deux jaquettes à imprimer (boîtier DVD, 273 x 183 mm) : `docs/jaquettes/oric.pdf` (Oric-1 et Atmos avec LOCI) et `neo6502.pdf` |
 | `make test` | tous les essais |
 
 Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main : `phosphoric --loci --loci-usb build/oric/cle --tape build/boot/POP.TAP --fast-load`.

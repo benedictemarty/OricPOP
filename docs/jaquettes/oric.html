@@ -1,0 +1,32 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Prince of Persia, jaquette oric</title><style>
+@page { size: 273mm 183mm; margin: 0 }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { width: 273mm; height: 183mm; display: flex; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; font: 8.6pt/1.38 Lato, sans-serif }
+img { display: block; image-rendering: pixelated }
+.dos, .face { width: 129.5mm; height: 183mm; position: relative; overflow: hidden; flex: none }
+.tranche { width: 14mm; height: 183mm; flex: none; position: relative }
+.tranche div { position: absolute; top: 0; left: 14mm; width: 183mm; height: 14mm; transform: rotate(90deg); transform-origin: 0 0; display: flex; align-items: center; justify-content: space-between; padding: 0 9mm; white-space: nowrap }
+.face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.titre { position: absolute; top: 9mm; left: 0; right: 0; text-align: center; font-family: "Linux Libertine Display O", "Linux Libertine O", serif; line-height: .86 }
+.titre b { display: block; font-weight: normal; font-size: 62pt; letter-spacing: -.5pt } .titre i { display: block; font-size: 23pt; line-height: 1 }
+.pied { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 9mm 7mm; display: flex; justify-content: space-between; align-items: flex-end }
+.dos { padding: 9mm 9mm 7mm; display: flex; flex-direction: column; justify-content: space-between }
+h1 { font: 22pt/1.05 "Linux Libertine Display O", "Linux Libertine O", serif; margin-bottom: 2.5mm }
+.vues { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm } .vues img { width: 100%; height: 37mm; object-fit: contain; background: #000 }
+.bas { display: grid; grid-template-columns: 1.55fr 1fr; gap: 4mm } h2 { font-size: 8.6pt; margin-bottom: .8mm }
+li { list-style: none; padding-left: 3mm; text-indent: -3mm } li::before { content: "■"; font-size: 5pt; vertical-align: 1.5pt; display: inline-block; width: 3mm; text-indent: 0 }
+.droits { font-size: 6.2pt; line-height: 1.35 }
+
+html, body { background: #000; color: #fff } .vues img { height: 44mm !important } .tranche { background: #000; color: #ff0; border-left: .3mm solid #0ff; border-right: .3mm solid #0ff }
+.titre, h1 { color: #ff0 } .titre i { color: #0ff } h2 { color: #0ff } li::before { color: #f00 } .vues img { border: .5mm solid #0ff } .droits { color: #ccc }
+.machine { font: bold 21pt/1 Lato; color: #fff } .petit { font-size: 10pt; font-weight: bold; color: #000; background: #ff0; padding: 1mm 2.5mm }
+.pied { padding-bottom: 10mm } .barre { position: absolute; left: 0; right: 0; bottom: 0; height: 4mm; display: flex } .barre s { flex: 1 }</style>
+<section class="dos"><div><h1>60 minutes. 14 niveaux. Une épée.</h1><p>Enfermé dans les cachots du vizir Jaffar, vous avez une heure pour rejoindre la princesse. Dalles piégées, herses, tranchoirs et gardes
+vous barrent la route. Le code du jeu Apple II de Jordan Mechner tourne ici sur le 6502 de votre Oric, en haute résolution.</p></div>
+<div class="vues"><img src="captures/oric-titre.png"><img src="captures/oric-vizir.png"><img src="captures/oric-niveau1.png"><img src="captures/oric-niveau4.png"></div>
+<div class="bas"><div><h2>Dans cette version</h2><ul><li>14 niveaux, des cachots au palais</li><li>Animation et règles du jeu Apple II d’origine</li><li>Scène du vizir, scènes de la princesse, épilogue</li><li>Airs originaux et bruitages sur la puce AY</li><li>Choix du niveau au menu</li></ul></div><div><h2>Il vous faut</h2><ul><li>Oric-1 (48 Ko) ou Oric Atmos</li><li>Carte LOCI (indispensable)</li><li>Clé USB et POP.TAP</li></ul></div></div>
+<p class="droits">Jeu vérifié dans l’émulateur Phosphoric ; pas encore essayé sur un Oric réel.<br>Portage amateur réalisé par bmarty, 2026. D’après <i>Prince of Persia</i>, créé par Jordan Mechner (Apple II, 1989), dont le code source a été publié
+par son auteur. <i>Prince of Persia</i> est une marque d’Ubisoft, qui n’est pas associée à ce portage.</p></section>
+<section class="tranche"><div><span style="font:21pt 'Linux Libertine Display O',serif">Prince of Persia</span><span style="font:bold 11.5pt Lato;color:#fff">Oric-1 &amp; Atmos <span style="color:#0ff">avec LOCI</span></span></div></section>
+<section class="face"><img src="illustration-oric.png"><div class="titre"><b>Prince</b><i>of</i><b>Persia</b></div>
+<div class="pied"><div class="machine">Oric-1 &amp; Atmos</div><div class="petit">avec LOCI</div></div><div class="barre"><s style="background:#f00"></s><s style="background:#0f0"></s><s style="background:#ff0"></s><s style="background:#00f"></s><s style="background:#f0f"></s><s style="background:#0ff"></s><s style="background:#fff"></s></div></section></html>

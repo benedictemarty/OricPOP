@@ -27,4 +27,8 @@ carte:
 test:
 	$(PYTHON) -m pytest tests/ -q -p no:cacheprovider
 
-.PHONY: run run_oric boot run_boot run_fin carte test
+# make jaquettes : refait docs/jaquettes/*.pdf et *.png (illustrations du dossier gardées telles quelles)
+jaquettes:
+	$(PYTHON) tools/jaquettes.py
+
+.PHONY: run run_oric boot run_boot run_fin carte test jaquettes

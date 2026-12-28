@@ -23,5 +23,6 @@
 | US-019 | Écrans incrémentaux : trouver pourquoi 8 scènes sur 84 diffèrent d'un redessin complet sur des pièces mobiles (déjà le cas en 0.2.0) ; comparer au jeu d'origine | P2 | E15 | fait (images manquantes ajoutées, porte et herse corrigées ; 3 scènes diffèrent aussi avec les images d’origine) |
 | US-020 | Logique d'origine : 30 000 à 42 000 cycles par image, désormais le premier coût avec un garde ; alléger `CTRLSUBS` (lecture des blocs), `CALCBLUE`, `getobjid1` | P2 | E15 | fait (`src/vite.s`, `src/copies.s`, composition par bandes : 9 % de cycles en moins en combat ; 10,2 images affichées par seconde, cible de 12 non atteinte) |
 | US-021 | Page « à propos » au menu de l’écran titre : version, auteurs du jeu et du portage | P3 | E15 | fait (`src/titre.s`, `tests/test_titre.py`) |
+| US-022 | Deux jaquettes à imprimer, distinctes : Neo6502, et Oric-1 et Atmos avec LOCI | P3 | E15 | fait (`tools/jaquettes.py`, `docs/jaquettes/`) ; illustrations remplaçables |
 
 Sprints : 1 (US-001 à US-003), 2 (US-004 à US-007, puis E8 à E12), 3 (stabilisation, US-008 à US-012), 4 (mémoire, essais, fluidité, US-013 à US-015), 5 (jeu complet et vitesse, US-016, US-019, US-020 et une partie de US-017) : terminés. Reste dans E15 : la fin de US-017 et US-018.
