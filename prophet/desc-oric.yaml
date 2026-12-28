@@ -9,9 +9,9 @@ description: >
   HIRES, story texts and princess scenes, tunes and sound effects. A LOCI
   cartridge is REQUIRED: the game reads its files from the USB drive. Unzip
   princeofpersia-oric.zip at the root of the drive (POP.TAP and the POP folder),
-  then load POP.TAP. Arrows to move, space to act. The title picture and the
+  then load POP.TAP (or play it here in the browser). Arrows to move, space to act. The title picture and the
   tunes are new, the original ones are not published. Work in progress: tested in
   the Phosphoric emulator only (mostly Atmos), not on a real Oric; never played
   from start to end. Amateur port, not affiliated with Ubisoft, owner of the
   Prince of Persia trademark; the source release grants no rights to the game.
-tags: [jeu, plateforme, prince-of-persia, oric-1, loci, noplay, beta, en-developpement]
+tags: [jeu, plateforme, prince-of-persia, oric-1, loci, beta, en-developpement]

@@ -32,6 +32,7 @@ def oric(dossier):
     import boot_oric as bo
     tap, cle = bo.fabriquer(1)
     version = (RACINE / "VERSION").read_text().strip()
+    shutil.copy(tap, dossier / "POP.TAP")                    # bouton « Jouer » : le lecteur web monte l'archive comme clé USB (lecteur-usb.js)
     with zipfile.ZipFile(dossier / "princeofpersia-oric.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.write(tap, "POP.TAP")
         z.writestr("README.txt", (ICI / "README.txt").read_text().replace("@VERSION@", version).replace("\n", "\r\n"))

@@ -60,7 +60,7 @@ Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main
 ## Organisation
 
 - `src/main.s` : le programme ; les autres `src/*.s` : bibliothèques de l'Oric ; `src/compo.s` : composition de l'écran ; `src/boot.s` : chargeur ; `src/titre.s` : écran titre et menu ; `src/fin.s` : programme de fin.
-- `prophet/` : paquets Neo6502 et Oric pour le dépôt prophet.3617.fr (`construire.py` les fabrique dans `build/prophet`, `publier.sh` les met en ligne).
+- `prophet/` : paquets Neo6502 et Oric pour le dépôt prophet.3617.fr (`construire.py` les fabrique dans `build/prophet`, `publier.sh` les met en ligne ; `lecteur-usb.js` ajoute au lecteur web la clé USB de la LOCI, tirée de l'archive du paquet, pour le bouton « Jouer »).
 - `tools/relocate_oric.py` : réadresse le code d'origine ; `tools/construire.py` : assemble le jeu et prépare la clé.
 - `docs/CARTE.md` : carte mémoire actuelle (générée) ; `docs/MOTEUR.md` : journal technique, étape par étape ; `docs/PLAN.md` : plan ; `docs/agile/` : vision, backlog, sprints.
 - `docs/AUDIT-NMOS.md`, `DESSIN.md`, `IMAGES.md`, `SALLE.md`, `LOCI.md` : une page par sujet. L'étude de faisabilité est dans `Neo6502POP`, `docs/ETUDE-ORIC.md`.
