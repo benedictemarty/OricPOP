@@ -1,0 +1,17 @@
+title: Prince of Persia (Oric + LOCI, beta)
+author: Jordan Mechner, Oric port by Bénédicte Marty
+platform: oric
+date: 2026-12-28
+version-number: 0.8.0
+description: >
+  Port of the original Apple II Prince of Persia (Jordan Mechner, 1989) to the
+  Oric-1 48K and Atmos, made from the published 6502 source code: 14 levels in
+  HIRES, story texts and princess scenes, tunes and sound effects. A LOCI
+  cartridge is REQUIRED: the game reads its files from the USB drive. Unzip
+  princeofpersia-oric.zip at the root of the drive (POP.TAP and the POP folder),
+  then load POP.TAP. Arrows to move, space to act. The title picture and the
+  tunes are new, the original ones are not published. Work in progress: tested in
+  the Phosphoric emulator only (mostly Atmos), not on a real Oric; never played
+  from start to end. Amateur port, not affiliated with Ubisoft, owner of the
+  Prince of Persia trademark; the source release grants no rights to the game.
+tags: [jeu, plateforme, prince-of-persia, oric-1, loci, noplay, beta, en-developpement]
