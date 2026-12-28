@@ -11,7 +11,8 @@ VIA_ACR  = $030B
 VIA_IFR  = $030D
 MIA_XSTACK = $03AC
 MIA_A      = $03B4
-LIGNES_MENU = 4
+LIGNES_MENU = 5
+PAS_MENU = 9                    ; hauteur d'une ligne du menu, à partir de la ligne 154 de l'écran
 SEL_A   = 11                    ; colonnes en vidéo inverse sur la ligne choisie
 SEL_B   = 28
 ; page zéro (le chargeur occupe $F0-$F5, tant qu'il charge)
@@ -106,7 +107,7 @@ choisir:
         beq ch_r
         lda page
         beq ch_menu
-        txa                     ; page des commandes : ESPACE revient au menu
+        txa                     ; page des commandes ou « à propos » : ESPACE revient au menu
         and #16
         beq ch_r
         lda #0
@@ -123,12 +124,14 @@ ch_menu:
         lsr
         bcs ch_dro
         lda sel                 ; validation
-        beq jouer
-        cmp #1
+        bne +
+        jmp jouer
++       cmp #1
         beq ch_dro
         cmp #2
         beq ch_mus
-        inc page
+        sbc #2                  ; (retenue à 1) ligne 3 : page 1, ligne 4 : page 2
+        sta page
         jmp menu
 ch_r:   rts
 ch_haut: dec sel
@@ -276,8 +279,8 @@ me_l:   lda #0
         lda lig
         ldx page
         beq +
-        clc                     ; page des commandes : les 4 textes suivants, sans ligne choisie
-        adc #LIGNES_MENU
+        clc                     ; autre page : ses textes, sans ligne choisie
+        adc t_page,x
         bne me_t
 +       cmp sel
         bne me_t
@@ -292,6 +295,7 @@ me_t:   tax
         bne me_l
         rts
 t_oui:  .text "OUINON"
+t_page: .byte 0, LIGNES_MENU, 2*LIGNES_MENU
 
 ; Texte A/Y (38 caractères) sur la ligne lig du menu ; inv = 1 : colonnes SEL_A à SEL_B en vidéo inverse. Garde lig.
 texte:  sta x_txt
@@ -352,8 +356,8 @@ tx_p:   lda cl_b
         bne tx_r
         rts
         .cerror (POLICE & 255) != 0, "la police doit commencer une page"
-t_dst_l: .byte <($A000+156*40), <($A000+166*40), <($A000+176*40), <($A000+186*40)
-t_dst_h: .byte >($A000+156*40), >($A000+166*40), >($A000+176*40), >($A000+186*40)
+t_dst_l: .byte <($A000+(154+PAS_MENU*range(LIGNES_MENU))*40)
+t_dst_h: .byte >($A000+(154+PAS_MENU*range(LIGNES_MENU))*40)
 
 ; --- le prince court de gauche à droite, un pas de 1/12 s ---
 prince: lda #0                  ; colonnes visibles de la case : [cl_a, cl_b)
@@ -518,7 +522,7 @@ tic:    .byte 0
 act:    .byte 0
 prec:   .byte 0
 sel:    .byte 0
-page:   .byte 0                 ; 1 : page des commandes
+page:   .byte 0                 ; 1 : page des commandes, 2 : à propos
 son:    .byte 1
 niveau: .byte NIVEAU0
 p_x:    .char -RUN_W
@@ -530,17 +534,23 @@ s_jouer:   .text "                JOUER                 "
 s_niveau:  .text "              NIVEAU  1               "
 s_musique: .text "            MUSIQUE : OUI             "
 s_cmd:     .text "              COMMANDES               "
+s_apropos: .text "               A PROPOS               "
 s_c1:      .text " GAUCHE, DROITE : COURIR, SE TOURNER  "
 s_c2:      .text " HAUT : SAUTER   BAS : SE BAISSER     "
 s_c3:      .text " ESPACE : MARCHER, PRENDRE, ATTAQUER  "
 s_c4:      .text "           ESPACE : RETOUR            "
+; à propos : la première ligne, s_a1, porte la version (tools/titre_oric.py)
+s_a2:      .text "       D'APRES PRINCE OF PERSIA       "
+s_a3:      .text "  DE JORDAN MECHNER (APPLE II, 1989)  "
+s_a4:      .text "  PORTAGE ORIC ATMOS + LOCI : BMARTY  "
 s_charge:  .text "            CHARGEMENT...             "
 s_cle:     .text "   CLE USB ILLISIBLE : NOUVEL ESSAI   "
 s_vide:    .text "                                      "
 C_NIVEAU  = 21
 C_MUSIQUE = 22
-t_txt_l: .byte <s_jouer, <s_niveau, <s_musique, <s_cmd, <s_c1, <s_c2, <s_c3, <s_c4
-t_txt_h: .byte >s_jouer, >s_niveau, >s_musique, >s_cmd, >s_c1, >s_c2, >s_c3, >s_c4
+t_txt   = [s_jouer, s_niveau, s_musique, s_cmd, s_apropos, s_c1, s_c2, s_c3, s_vide, s_c4, s_a1, s_a2, s_a3, s_a4, s_c4]
+t_txt_l: .byte <t_txt
+t_txt_h: .byte >t_txt
         .include "titretab.inc"
 fin_code:
         .cerror * > DONNEES, "programme du titre trop long"

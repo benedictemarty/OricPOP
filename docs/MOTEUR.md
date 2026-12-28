@@ -577,7 +577,8 @@ Programme indépendant, comme `FIN.TAP` : il ne prend aucune place au jeu. `POP.
 chargeur, resté en `$0500` ; l'image reste à l'écran pendant ce temps.
 
 - Image `assets/titre.png` dessinée par `tools/titre_image.py` (versionnée ; la police n'est pas nécessaire pour construire le jeu). Une couleur d'encre par ligne, en colonne 0 ; à côté de « PERSIA », elle change aussi dans des cases vides (`ENCRES`), pour que la lune et les minarets soient d'une seule couleur.
-- Menu : JOUER, NIVEAU (1 à 14), MUSIQUE, COMMANDES. Flèches, puis ESPACE ou RETURN.
+- Menu : JOUER, NIVEAU (1 à 14), MUSIQUE, COMMANDES, À PROPOS (depuis la 0.8.0). Flèches, puis ESPACE ou RETURN. Cinq lignes, une toutes les 9 lignes d'écran à partir de la 154.
+- À propos (US-021) : version (lue dans `VERSION` à la fabrication), auteur du jeu d'origine, auteur du portage. ESPACE ou RETURN revient au menu.
 - Le niveau choisi est laissé en `$02FA`, suivi de son complément à `$5A` : `main.s` ne le croit que si les deux octets s'accordent, et l'oublie aussitôt. Le fichier du niveau est
   alors relu sur la clé, par la voie du changement de niveau.
 - Le prince court avec les images d'origine 7 à 14, déjà décalées au pixel près : 48 pixels en 8 images, contre 44,6 dans le jeu.

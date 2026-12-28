@@ -17,7 +17,7 @@ from popdata import LEVELS_DIR  # noqa: E402
 TABLE = Path(bo.ph.ROM).read_bytes()[0xFF78 - 0xC000:][:64]          # table des touches de la ROM : [colonne][ligne]
 TOUCHES = {nom: (TABLE.index(code) // 8, 1 << TABLE.index(code) % 8)
            for nom, code in (("haut", 11), ("bas", 10), ("gauche", 8), ("droite", 9), ("espace", 32), ("return", 13))}
-MENU = 156                # première ligne du menu
+MENU, PAS, LIGNES = 154, 9, 5      # première ligne du menu, hauteur et nombre de ses lignes
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +57,14 @@ class Titre:
 
     def ligne_inverse(self):
         """Numéros des lignes du menu affichées en vidéo inverse."""
-        return [k for k in range(4) if self.lire(0xA000 + (MENU + 10 * k) * 40 + 15, 1)[0] & 0x80]
+        return [k for k in range(LIGNES) if self.lire(0xA000 + (MENU + PAS * k) * 40 + 15, 1)[0] & 0x80]
+
+    def textes(self):
+        """Les lignes du menu, relues à l'écran d'après la police."""
+        police = to.police()
+        formes = {bytes(v & 0x3F for v in police[8 * k:8 * k + 8]): chr(32 + k) for k in range(95, -1, -1)}
+        ecran = self.lire(0xA000 + MENU * 40, PAS * LIGNES * 40)
+        return ["".join(formes[bytes(ecran[(PAS * k + y) * 40 + c] & 0x3F for y in range(8))] for c in range(1, 39)).strip() for k in range(LIGNES)]
 
 
 @pytest.fixture()
@@ -104,13 +111,15 @@ def test_lune_et_minarets_d_une_seule_couleur():
 def test_menu_choix_niveau_musique_commandes(titre):
     assert titre.ligne_inverse() == [0]
     titre.touche("haut")
+    assert titre.var("sel") == 4 and titre.ligne_inverse() == [4]
+    titre.touche("haut")
     assert titre.var("sel") == 3 and titre.ligne_inverse() == [3]
     titre.touche("espace")
     assert titre.var("page") == 1 and titre.ligne_inverse() == []
     titre.touche("espace")
     assert titre.var("page") == 0
-    titre.touche("bas")
-    titre.touche("bas")
+    for _ in range(3):                                        # à propos, jouer, niveau
+        titre.touche("bas")
     assert titre.var("sel") == 1
     titre.touche("gauche")
     assert titre.var("niveau") == 14
@@ -140,6 +149,20 @@ def test_la_musique_joue_les_periodes_attendues(titre):
         vues.add(periode)
         assert psg["r7"] == "5C"
     assert len(vues) > 3 and vues <= attendues
+
+
+def test_a_propos(titre):
+    """Dernière ligne du menu : version (celle du fichier VERSION), auteur du jeu, auteur du portage ; ESPACE revient au menu."""
+    menu = titre.textes()
+    assert menu[0] == "JOUER" and menu[3:] == ["COMMANDES", "A PROPOS"]
+    titre.touche("haut")
+    titre.touche("return")
+    assert titre.var("page") == 2 and titre.ligne_inverse() == []
+    version = (ROOT / "VERSION").read_text().strip()
+    assert titre.textes() == [f"ORICPOP, VERSION {version}", "D'APRES PRINCE OF PERSIA", "DE JORDAN MECHNER (APPLE II, 1989)",
+                              "PORTAGE ORIC ATMOS + LOCI : BMARTY", "ESPACE : RETOUR"]
+    titre.touche("espace")
+    assert titre.var("page") == 0 and titre.ligne_inverse() == [4] and titre.textes() == menu
 
 
 @pytest.mark.parametrize("niveau", (1, 4, 14))
@@ -192,7 +215,7 @@ def test_jeu_absent_message_puis_demarrage(jeu, titre):
     fichier.rename(cache)
     try:
         titre.touche("espace")
-        ligne = lambda: titre.lire(0xA000 + (MENU + 10) * 40, 40)
+        ligne = lambda: titre.lire(0xA000 + (MENU + PAS) * 40, 40)
         avant = ligne()
         assert titre.e.tourner(5_000_000, lambda: ligne() != avant)
         chargement = ligne()

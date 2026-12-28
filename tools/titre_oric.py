@@ -88,6 +88,11 @@ def musique():
     return voies
 
 
+def ligne_version():
+    """Première ligne de la page « à propos », sur 38 caractères : la version vient du fichier VERSION."""
+    return f"ORICPOP, VERSION {(RACINE / 'VERSION').read_text().strip()}".center(38)
+
+
 def segments(niveau, chargeur):
     """Segments (adresse, octets) de MENU.BIN ; CHARGEUR : étiquettes de src/boot.s. Rend aussi les étiquettes du programme."""
     larg, cases, avances = course()
@@ -107,7 +112,8 @@ def segments(niveau, chargeur):
     source = (RACINE / "src/titre.s").read_text(encoding="utf-8")
     (d / "titredata.inc").write_text("".join(f"{n} = {v}\n" for n, v in valeurs.items()))
     tables = [octets("run_lo", [x & 255 for x in run]), octets("run_hi", [x >> 8 for x in run]), octets("run_pas", avances),
-              octets("mus_l", [x & 255 for x in mus]), octets("mus_h", [x >> 8 for x in mus])]
+              octets("mus_l", [x & 255 for x in mus]), octets("mus_h", [x >> 8 for x in mus]),
+              f's_a1: .text "{ligne_version()}"']
     (d / "titretab.inc").write_text("\n".join(tables) + "\n")
     assert '.include "titretab.inc"' in source
     binf, lab = ph.assembler(RACINE / "src/titre.s", include=d)
