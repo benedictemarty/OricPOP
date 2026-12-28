@@ -25,6 +25,6 @@
 | US-021 | Page « à propos » au menu de l’écran titre : version, auteurs du jeu et du portage | P3 | E15 | fait (`src/titre.s`, `tests/test_titre.py`) |
 | US-022 | Deux jaquettes à imprimer, distinctes : Neo6502, et Oric-1 et Atmos avec LOCI | P3 | E15 | fait (`tools/jaquettes.py`, `docs/jaquettes/`) ; illustrations remplaçables |
 | US-023 | Paquets pour le dépôt public prophet.3617.fr : Neo6502POP et OricPOP, catégorie en développement | P3 | E15 | fait (en ligne le 28 décembre 2026, fichiers servis identiques ; `prophet/construire.py`, `prophet/publier.sh`) |
-| US-024 | Bouton « Jouer » d'OricPOP sur prophet.3617.fr : le lecteur web monte l'archive du paquet comme clé USB de la LOCI | P3 | E15 | prêt et essayé en local (`prophet/lecteur-usb.js`, `tests/test_prophet.py`) ; à mettre en ligne par `prophet/publier.sh --maj` |
+| US-024 | Bouton « Jouer » d'OricPOP sur prophet.3617.fr : le lecteur web monte l'archive du paquet comme clé USB de la LOCI | P3 | E15 | fait (en ligne et essayé le 28 décembre 2026 ; `prophet/lecteur-usb.js`, `tests/test_prophet.py`) |
 
 Sprints : 1 (US-001 à US-003), 2 (US-004 à US-007, puis E8 à E12), 3 (stabilisation, US-008 à US-012), 4 (mémoire, essais, fluidité, US-013 à US-015), 5 (jeu complet et vitesse, US-016, US-019, US-020 et une partie de US-017) : terminés. Reste dans E15 : la fin de US-017 et US-018.
