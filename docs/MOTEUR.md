@@ -688,3 +688,11 @@ programme lu sur la clé, comme l'épilogue ; elles ne prennent au jeu que leur 
   « MUSIQUE : NON ».
 - **Correctif 0.7.2** : le lecteur de `scene.s` lisait mal une attente sans écriture (silence de plus de 2,55 secondes) ; la suite de la musique était perdue, tonnerre compris, dans la scène du vizir et dans celle de la
   victoire. `test_musique_entiere_jouee_par_le_lecteur` exécute désormais la partition complète de huit écrans et compare chaque registre.
+
+### E15-9 : carte LOCI absente (US-025, 0.8.1)
+
+- Sans la carte, le chargeur sautait en `$03B0`, où il n'y a rien : plantage. `src/boot.s` cherche d'abord la marque d'identité de la LOCI, un « L » que son firmware met en `$0319` au démarrage. Sans ce « L » : message rouge
+  « CARTE LOCI ABSENTE : ELLE EST REQUISE », puis arrêt. Aucun registre n'a été écrit.
+- Sans la carte, le VIA se répète dans toute la page 3 et `$0319` donne l'octet haut du compteur T2, qui peut valoir « L » pendant 256 cycles. Il est donc lu 256 fois de suite.
+- Ce contrôle est en `$0600`, dans la partie du chargeur exécutée une seule fois ; il n'est pas refait pendant le jeu.
+- Tests : `tests/test_boot.py` (sans carte, avec la carte, compteur T2 qui passe par « L »). Essayé à la main sous Oricutron, qui n'émule pas la LOCI : le message s'affiche.

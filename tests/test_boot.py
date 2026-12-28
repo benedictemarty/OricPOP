@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
@@ -40,6 +42,45 @@ def test_menu_bin_absent_message_puis_demarrage():
     finally:
         if cache.exists():
             cache.rename(fichier)
+        e.p.terminate()
+
+
+def test_sans_carte_loci_message_puis_arret():
+    """Oric sans LOCI : le chargeur le dit en rouge et s'arrête, sans appeler la routine de la carte."""
+    tap, cle = bo.fabriquer(1)
+    _, lab = bo.ph.assembler(ROOT / "src/boot.s", ["FIN=0"])
+    e = bo.ph.Emu(cle, extra=["--tape", str(tap), "--fast-load"], loci=False)
+
+    def lire(adr, n):
+        return bytes.fromhex(e.cmd(f"read {adr:X} {n:X}")[3:].replace(" ", ""))
+    try:
+        assert e.tourner(60_000_000, lambda: lire(0xBB80 + 12 * 40, 40) == b"\x01CARTE LOCI ABSENTE : ELLE EST REQUISE  ")
+        e.tourner(2_000_000)
+        assert f"PC={lab['arret']:04X}" in e.cmd("regs").upper().replace("$", "")
+    finally:
+        e.p.terminate()
+
+
+@pytest.mark.parametrize("loci, attendu", ((True, "relire"), (False, "absente")))
+def test_marque_de_la_loci(loci, attendu, tmp_path):
+    """« L » en $0319 : reconnu avec la carte ; sans elle, le compteur T2 du VIA qui passe par cette valeur ne trompe pas le chargeur."""
+    _, cle = bo.fabriquer(1)
+    binaire, lab = bo.ph.assembler(ROOT / "src/boot.s", ["FIN=0"])
+    e = bo.ph.Emu(cle, loci=loci)
+    try:
+        e.cmd(f"load-mem {binaire} 500")
+        amorce = tmp_path / "amorce.bin"    # SEI ; T2 = $4CF0 (sans la carte, « L » aux premières lectures de $0319) ; JMP $0500
+        amorce.write_bytes(bytes.fromhex("78 A9F0 8D0803 A94C 8D0903 4C0005"))
+        e.cmd(f"load-mem {amorce} 9000")
+        for nom in ("relire", "absente"):
+            e.cmd(f"break {lab[nom]:X}")
+        e.cmd("set PC 9000")
+        e.cmd("continue")
+        e.attendre("EVT stopped")
+        assert f"PC={lab[attendu]:04X}" in e.cmd("regs").upper().replace("$", "")
+        if not loci:
+            assert "X=00" not in e.cmd("regs").upper().replace("$", "")     # au moins une lecture a bien rendu « L »
+    finally:
         e.p.terminate()
 
 

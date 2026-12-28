@@ -23,10 +23,10 @@ def assembler(src, defs=(), include=None):
 
 
 class Emu:
-    def __init__(self, usb, fenetre=False, extra=()):
-        """FENETRE : ouvre la fenêtre de l'émulateur (sinon sans écran, pour les tests)."""
-        self.p = subprocess.Popen([EMU, *([] if fenetre else ["-n"]), "--control", "-m", "atmos", "-r", ROM, "--loci",
-                                   "--loci-usb", "none", "--loci-usb", str(usb), *extra],
+    def __init__(self, usb, fenetre=False, extra=(), loci=True):
+        """FENETRE : ouvre la fenêtre de l'émulateur (sinon sans écran, pour les tests). LOCI : False pour un Oric sans la carte."""
+        carte = ["--loci", "--loci-usb", "none", "--loci-usb", str(usb)] if loci else []
+        self.p = subprocess.Popen([EMU, *([] if fenetre else ["-n"]), "--control", "-m", "atmos", "-r", ROM, *carte, *extra],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=(open(os.environ["ORIC_ERR"], "w") if os.environ.get("ORIC_ERR") else subprocess.DEVNULL), text=True)
         self.attendre("EVT stopped")
 

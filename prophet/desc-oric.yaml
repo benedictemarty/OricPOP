@@ -2,7 +2,7 @@ title: Prince of Persia (Oric + LOCI, beta)
 author: Jordan Mechner, Oric port by Bénédicte Marty
 platform: oric
 date: 2026-12-28
-version-number: 0.8.0
+version-number: 0.8.1
 description: >
   Port of the original Apple II Prince of Persia (Jordan Mechner, 1989) to the
   Oric-1 48K and Atmos, made from the published 6502 source code: 14 levels in

@@ -2,7 +2,7 @@
 
 Portage de *Prince of Persia* (Apple II, code source de Jordan Mechner) sur **Oric Atmos avec LOCI**, sous l'émulateur **Phosphoric**. Le code d'origine du jeu est réutilisé (traduit en 6502 NMOS et réadressé) ; la couche matérielle (dessin hires, son AY-3-8912, clavier, chargement par la LOCI) est réécrite.
 
-Version : `0.8.0` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, airs, épilogue).
+Version : `0.8.1` (écran titre et menu, puis le jeu : déplacements, salles, combats, sons, règles de la partie, changement de niveau, mort et reprise, scènes de la princesse, airs, épilogue).
 
 ![Niveau 1 sur l'Oric](docs/run-oric-niveau1.png)
 
@@ -17,6 +17,7 @@ Version : `0.8.0` (écran titre et menu, puis le jeu : déplacements, salles, co
 | Effets sonores | faits (vérifiés sur les registres du PSG, pas à l'oreille) |
 | Mort du prince : ESPACE relance le niveau | fait, avec message |
 | Clé USB illisible : message et nouvel essai | fait |
+| Carte LOCI absente (Oricutron, par exemple, ne l'émule pas) : message « CARTE LOCI ABSENTE : ELLE EST REQUISE », puis arrêt | fait |
 | Écran titre, menu (niveau, musique, commandes, à propos) et musique du titre | fait |
 | Points de vie, messages, limite de 60 minutes, sorties de tous les niveaux | fait |
 | Scènes de la princesse : avant les niveaux 2, 4, 6, 8, 9 et 12, à la victoire et quand le temps est écoulé | faites, avec musique ; ESPACE les passe |

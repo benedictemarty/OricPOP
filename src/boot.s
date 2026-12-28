@@ -3,6 +3,7 @@
 ; Enregistrement : type (0 données, 1 remplissage, 2 lancement), adresse (2), longueur (2), valeur de remplissage (1),
 ; puis les données (type 0 seulement ; au plus $4000 octets, la XRAM en a $10000).
         .cpu "6502"
+LOCI_ID    = $0319              ; marque d'identité de la LOCI : « L »
 MIA_RW0    = $03A4
 MIA_STEP0  = $03A5
 MIA_ADDR0  = $03A6
@@ -138,6 +139,12 @@ nom_fin:
         * = $0600
 init:   sei
         cld
+        ldx #0                  ; carte LOCI présente ? Son firmware met un « L » en $0319. Sans elle, on lit là l'octet haut du compteur T2
+-       lda LOCI_ID             ; du VIA (répété dans toute la page 3), qui change tous les 256 cycles : le « L » doit tenir 256 lectures.
+        cmp #'L'                ; À vérifier avant d'écrire en $0314
+        bne absente
+        inx
+        bne -
         lda #$80                ; overlay Microdisc : RAM en $C000-$FFEF
         sta $0314
         ldx #0
@@ -147,6 +154,16 @@ init:   sei
         cpx #40
         bne -
         jmp relire
+absente: ldx #0                 ; message en rouge, puis arrêt : rien d'autre n'a été modifié, le bouton RESET rend la main au BASIC
+-       lda texte_loci,x
+        sta MESSAGE,x
+        inx
+        cpx #40
+        bne -
+arret:  jmp arret
+texte_loci: .byte 1             ; encre rouge
+        .text "CARTE LOCI ABSENTE : ELLE EST REQUISE  "
+        .cerror * - texte_loci != 40, "message : 40 caractères"
 texte:  .byte 0                 ; encre noire : invisible tant que tout va bien
         .text "CLE USB ILLISIBLE : NOUVEL ESSAI..."
         .fill 4, $20
