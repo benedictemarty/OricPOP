@@ -27,4 +27,4 @@ FIN
 for p in princeofpersia-neo princeofpersia-oric; do
   curl -sS -m 20 -o /dev/null -w "$p : HTTP %{http_code}\n" "https://prophet.3617.fr/app/$p"
 done
-echo "404 : pas encore dans le catalogue, attendre le prochain rafraîchissement"
+echo "(un code 404 veut dire : pas encore dans le catalogue, attendre le prochain rafraîchissement)"
