@@ -8,6 +8,15 @@ Version : `0.8.1` (écran titre et menu, puis le jeu : déplacements, salles, co
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
+## In English
+
+Amateur port of *Prince of Persia* (Apple II, from the source code published by Jordan Mechner) to the **Oric-1 48K and Atmos with a LOCI cartridge**. Beta: all 14 levels are in, but nobody has played it from start to end, and it has **only been tested in the Phosphoric emulator, never on a real Oric**. Testers with a real Oric and a LOCI are very welcome: please open an issue.
+
+- Play in the browser: <https://prophet.3617.fr/oric/phosphoric.html?media=%2Ffiles%2Fprinceofpersia-oric%2F0%2FPOP.TAP&loci=1>
+- Files for a real machine: <https://prophet.3617.fr/files/princeofpersia-oric/1/princeofpersia-oric.zip>. Unzip at the root of a USB drive, plug it into the LOCI, mount `POP.TAP` as a tape, then type `CLOAD""`.
+
+Not affiliated with Ubisoft, owner of the *Prince of Persia* trademark. The rest of the documentation is in French.
+
 ## État
 
 | Fonction | État |
@@ -68,4 +77,4 @@ Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main
 
 ## Droits
 
-Le code source de l'Apple II a été publié par Jordan Mechner, dont le README précise que cette publication n'accorde aucun droit sur *Prince of Persia*, marque et jeu d'Ubisoft. Ce dépôt est privé ; il contient des captures du jeu et sept courtes routines d'origine (`src/input_orig.s`).
+Le code source de l'Apple II a été publié par Jordan Mechner, dont le README précise que cette publication n'accorde aucun droit sur *Prince of Persia*, marque et jeu d'Ubisoft. Projet d'amateur, sans lien avec Ubisoft. Ce dépôt est public depuis le 29 décembre 2026, sans licence de réutilisation ; il contient des captures du jeu et sept courtes routines d'origine (`src/input_orig.s`).

@@ -11,7 +11,7 @@
 | US-007 | Clavier et marche du prince | P1 | E7 | fait (E7-1 : `src/clavier.s`, `src/entree.s`, `tests/test_clavier.py`) |
 | US-008 | Mort du prince et sorties d'origine (`RESTART`, `START`, `GOATTRACT`, `YouLose`, `YouWin`) : retour à la boucle de l'Oric, plus d'écriture en `$C0xx` | P1 | E13 | fait |
 | US-009 | Erreurs de la LOCI : retenue testée après chaque lecture (`frame.s`, `main.s`), nouvel essai, message à l'écran, y compris dans `boot.s` | P1 | E13 | fait (images de personnages : relues à l'image suivante, sans message) |
-| US-010 | Sauvegarde : dépôt distant privé, étiquettes de version ; droits à clarifier avant toute publication | P1 | E13 | fait (dépôt GitHub privé, étiquette `v0.1.0`) ; droits toujours à clarifier avant toute publication |
+| US-010 | Sauvegarde : dépôt distant privé, étiquettes de version ; droits à clarifier avant toute publication | P1 | E13 | fait (dépôt GitHub privé, étiquette `v0.1.0` ; rendu public le 29 décembre 2026 à la demande de bmarty) ; droits toujours à clarifier avant toute publication |
 | US-011 | Sortir le jeu des tests : `src/main.s` (boucle, début de niveau) et `tools/construire.py`, utilisés par les tests | P1 | E13 | fait (binaire identique à l'octet près) |
 | US-012 | Documents à jour : README, sprints, version ; carte mémoire actuelle séparée de l'historique de `MOTEUR.md` | P1 | E13 | fait (version 0.2.0, `docs/CARTE.md` générée) |
 | US-013 | Mémoire : code inutilisé retiré, adresses définies à un seul endroit, images du jeu dans la XRAM de la LOCI | P2 | E14 | fait (4,5 Ko libérés, réemployés par US-015 ; modules à la demande reportés à US-017) |
