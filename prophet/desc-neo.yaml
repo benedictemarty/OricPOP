@@ -6,7 +6,8 @@ version-number: 0.54.1
 description: >
   Port of the original Apple II Prince of Persia (Jordan Mechner, 1989) to the
   Neo6502, made from the published 6502 source code: 14 levels in colour, story
-  texts and princess scenes, sound effects, one hour to save the princess. Copy
+  texts and princess scenes, sound effects, one hour to save the princess.
+  Video: https://youtu.be/N8S-owHp-y8 (the story and the whole of level 1). Copy
   all the files into one folder and run POP.NEO. Arrows or WASD to move, Z, X, C
   or V to act, Enter to pause; USB gamepads work; keys and volume can be changed
   in the menu. The title picture and the tunes are new, the original ones are not
