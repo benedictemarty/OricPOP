@@ -15,6 +15,8 @@ Amateur port of *Prince of Persia* (Apple II, from the source code published by 
 - Play in the browser: <https://prophet.3617.fr/oric/phosphoric.html?media=%2Ffiles%2Fprinceofpersia-oric%2F0%2FPOP.TAP&loci=1>
 - Files for a real machine: <https://prophet.3617.fr/files/princeofpersia-oric/1/princeofpersia-oric.zip>. Unzip at the root of a USB drive, plug it into the LOCI, mount `POP.TAP` as a tape, then type `CLOAD""`.
 
+The code written for this port is licensed under the **EUPL-1.2** (see `LICENSE`). This does not cover what comes from the original game: `src/input_orig.s`, `src/temps_orig.s`, the screenshots, and the assembled game files.
+
 Not affiliated with Ubisoft, owner of the *Prince of Persia* trademark. The rest of the documentation is in French.
 
 ## État
@@ -77,4 +79,10 @@ Fichiers produits : `build/boot/POP.TAP` et la clé `build/oric/cle`. À la main
 
 ## Droits
 
-Le code source de l'Apple II a été publié par Jordan Mechner, dont le README précise que cette publication n'accorde aucun droit sur *Prince of Persia*, marque et jeu d'Ubisoft. Projet d'amateur, sans lien avec Ubisoft. Ce dépôt est public depuis le 29 décembre 2026, sans licence de réutilisation ; il contient des captures du jeu et sept courtes routines d'origine (`src/input_orig.s`).
+Le code source de l'Apple II a été publié par Jordan Mechner, dont le README précise que cette publication n'accorde aucun droit sur *Prince of Persia*, marque et jeu d'Ubisoft. Projet d'amateur, sans lien avec Ubisoft. Ce dépôt est public depuis le 29 décembre 2026.
+
+Le code écrit pour ce portage est sous licence **EUPL-1.2** (fichier `LICENSE`). Elle ne couvre pas ce qui vient du jeu d'origine, sur quoi ce projet ne peut accorder aucun droit :
+
+- `src/input_orig.s` et `src/temps_orig.s`, courtes routines tirées du code source de l'Apple II ;
+- les captures du jeu et les images qui en sont tirées (`docs/`) ;
+- le jeu assemblé (`POP.TAP` et le dossier `POP`), qui contient le code et les images d'origine.
